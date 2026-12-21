@@ -1,6 +1,6 @@
 name: Tests
 
-# Sentiment-API ohne Datenbank, Firmware-Logik nativ und Firmware-Build für den ESP32.
+# Sentiment-API ohne Datenbank, Dashboard-Skripte mit Node, Firmware-Logik nativ und Firmware-Build für den ESP32.
 
 on:
   pull_request:
@@ -37,6 +37,10 @@ jobs:
         env:
           FIRMWARE_MIRROR_DIR: ${{ runner.temp }}/firmware
         run: python -m unittest discover -s tests -v
+
+      - name: Dashboard-Skripte testen
+        working-directory: sentiment-api
+        run: node --test tests/js/html-sicher.test.js
 
       # Die ESP32-Plattform läuft nur bis Python 3.14, die API auf 3.15.
       - name: Python für PlatformIO

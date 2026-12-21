@@ -12,6 +12,7 @@ from database import get_database, get_cache, compute_led_index
 from shared_config import get_sentiment_category as get_category_from_score
 from shared_config import CACHE_KEY_CURRENT, CACHE_KEY_CURRENT_LEGACY
 from background_worker import get_background_worker
+from client_ip import ermittle_client_ip
 import time
 import requests as http_requests
 import laufzeit
@@ -91,6 +92,24 @@ def api_login_required(f):
 CURRENT_CACHE_KEY = CACHE_KEY_CURRENT  # Alias fuer Rueckwaertskompatibilitaet innerhalb dieses Moduls
 
 
+HISTORY_MAX_LIMIT = 50000
+# Zehn Jahre: mehr Historie gibt es nicht, und weit größere Werte enden in einem OverflowError.
+MAX_HOURS = 24 * 365 * 10
+
+
+def begrenzte_ganzzahl(roh, standard, maximum, name):
+    """Liest einen Ganzzahl-Parameter: (wert, None) oder (None, Fehlermeldung)."""
+    if roh is None:
+        return standard, None
+    try:
+        wert = int(roh)
+    except (TypeError, ValueError):
+        return standard, None
+    if wert < 1:
+        return None, f"'{name}' muss mindestens 1 sein"
+    return min(wert, maximum), None
+
+
 def _get_next_update_minutes() -> int:
     """Ermittelt das tatsächliche Worker-Intervall in Minuten, da reconfigure() es zur Laufzeit ändert."""
     worker = get_background_worker()
@@ -112,7 +131,7 @@ def register_moodlight_endpoints(app):
         device_id = request.headers.get('X-Device-ID', 'unknown')
         device_name = request.headers.get('X-Device-Name')
         firmware_version = request.headers.get('X-Firmware-Version')
-        ip_address = request.remote_addr
+        ip_address = ermittle_client_ip(request)
 
         try:
             cache = get_cache()
@@ -220,11 +239,15 @@ def register_moodlight_endpoints(app):
         """Sentiment-Historie abrufen."""
         try:
             all_param = request.args.get('all', '').lower() == 'true'
-            hours_param = request.args.get('hours', type=int)
+            hours_param, fehler = begrenzte_ganzzahl(request.args.get('hours'), None, MAX_HOURS, 'hours')
+            if fehler:
+                return jsonify({"error": fehler}), 400
             from_param = request.args.get('from')
             to_param = request.args.get('to')
-            # limit deckeln — verhindert übermäßig große Result-Sets/Speicherverbrauch
-            limit = min(request.args.get('limit', 50000, type=int), 50000)
+            limit, fehler = begrenzte_ganzzahl(
+                request.args.get('limit'), HISTORY_MAX_LIMIT, HISTORY_MAX_LIMIT, 'limit')
+            if fehler:
+                return jsonify({"error": fehler}), 400
 
             # timezone-aware UTC statt naiver datetime.utcnow()
             from_time = None
@@ -360,10 +383,13 @@ def register_moodlight_endpoints(app):
 
     # ===== DEVICES ENDPOINT =====
     @app.route('/api/moodlight/devices', methods=['GET'])
+    @api_login_required
     def get_moodlight_devices():
         """Liste aller aktiven Geräte (last_seen < 2h)."""
         try:
-            hours = request.args.get('hours', 2, type=int)
+            hours, fehler = begrenzte_ganzzahl(request.args.get('hours'), 2, MAX_HOURS, 'hours')
+            if fehler:
+                return jsonify({"status": "error", "message": fehler}), 400
 
             db = get_database()
             devices = db.get_active_devices(hours=hours)
