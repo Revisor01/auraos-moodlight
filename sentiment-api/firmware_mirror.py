@@ -40,12 +40,12 @@ KEY_RELEASED = 'firmware_released_version'   # Was die Geräte bekommen dürfen
 KEY_LATEST_MIRRORED = 'firmware_latest_mirrored'  # Was zuletzt gespiegelt wurde
 
 # Version im Format 9.16 — bewusst eng, weil daraus Dateinamen gebaut werden
-VERSION_RE = re.compile(r'^\d+\.\d+$')
+VERSION_RE = re.compile(r'\d+\.\d+')
 
 
 def _parse_version(value: str):
     """Zerlegt "9.16" in (9, 16) für den Größenvergleich."""
-    if not value or not VERSION_RE.match(value.strip()):
+    if not value or not VERSION_RE.fullmatch(value.strip()):
         return None
     major, minor = value.strip().split('.')
     return int(major), int(minor)
@@ -64,7 +64,13 @@ def _is_newer(candidate: str, current: str) -> bool:
 
 
 def _mirror_paths(version: str):
-    """Dateipfade eines gespiegelten Release."""
+    """Dateipfade eines gespiegelten Release; ValueError bei ungültiger Version."""
+    if not VERSION_RE.fullmatch(version or ''):
+        raise ValueError(f"Ungueltige Version: {version!r}")
+    spiegel = os.path.normpath(str(MIRROR_DIR))
+    # Doppelt zur Versionsprüfung, damit kein Pfad aus dem Spiegel herausführt.
+    if not os.path.normpath(os.path.join(spiegel, version)).startswith(spiegel + os.sep):
+        raise ValueError(f"Version außerhalb des Spiegels: {version!r}")
     base = MIRROR_DIR / version
     return {
         'dir': base,
@@ -77,6 +83,8 @@ def _mirror_paths(version: str):
 
 def _read_meta(version: str):
     """Metadaten eines gespiegelten Release lesen, None wenn nicht vorhanden."""
+    if not VERSION_RE.fullmatch(version or ''):
+        return None
     meta_path = _mirror_paths(version)['meta']
     if not meta_path.is_file():
         return None
@@ -164,7 +172,7 @@ def register_firmware_endpoints(app):
         data = request.get_json(silent=True) or {}
         requested = str(data.get('version', '')).strip()
 
-        if requested and not VERSION_RE.match(requested):
+        if requested and not VERSION_RE.fullmatch(requested):
             return jsonify({
                 "status": "error",
                 "message": "version muss die Form 9.16 haben"
@@ -195,7 +203,7 @@ def register_firmware_endpoints(app):
         tag = str(release.get('tag_name', '')).strip()
         version = tag[1:] if tag.startswith('v') else tag
 
-        if not VERSION_RE.match(version):
+        if not VERSION_RE.fullmatch(version):
             # site-2026-08-01 und ähnliche Tags sind keine Firmware-Releases
             return jsonify({
                 "status": "skipped",
@@ -220,7 +228,8 @@ def register_firmware_endpoints(app):
         )
         if fw_sha is None:
             logger.error(f"Firmware {version} nicht gespiegelt: {fw_size}")
-            return jsonify({"status": "error", "message": str(fw_size)}), 502
+            # Fehlertext nur ins Log, er kann Adressen und Ausnahmetexte enthalten.
+            return jsonify({"status": "error", "message": "Firmware konnte nicht gespiegelt werden"}), 502
 
         if not _verify_firmware_magic(paths['firmware']):
             paths['firmware'].unlink(missing_ok=True)
@@ -242,7 +251,7 @@ def register_firmware_endpoints(app):
             if sig_sha is None:
                 # Ein Spiegel ohne die vorhandene Signatur sperrte neue Lampen aus; lieber erneut syncen.
                 logger.error(f"Signatur {version} nicht gespiegelt: {sig_size}")
-                return jsonify({"status": "error", "message": f"Signatur: {sig_size}"}), 502
+                return jsonify({"status": "error", "message": "Signatur konnte nicht gespiegelt werden"}), 502
             signature_b64 = base64.b64encode(paths['signature'].read_bytes()).decode('ascii')
         else:
             logger.warning(f"Firmware {version} hat keine Signatur — neue Lampen installieren sie nicht")
@@ -338,7 +347,7 @@ def register_firmware_endpoints(app):
     @app.route('/api/firmware/download/<version>/<kind>', methods=['GET'])
     def firmware_download(version, kind):
         """Liefert Binary oder UI-Archiv per HTTP aus — das lädt die Lampe."""
-        if not VERSION_RE.match(version or ''):
+        if not VERSION_RE.fullmatch(version or ''):
             return jsonify({"status": "error", "message": "Ungueltige Version"}), 400
 
         if kind not in ('firmware', 'ui'):
@@ -376,7 +385,7 @@ def register_firmware_endpoints(app):
         versions = []
         if MIRROR_DIR.is_dir():
             for entry in sorted(MIRROR_DIR.iterdir()):
-                if not entry.is_dir() or not VERSION_RE.match(entry.name):
+                if not entry.is_dir() or not VERSION_RE.fullmatch(entry.name):
                     continue
                 meta = _read_meta(entry.name)
                 if meta is None:
@@ -418,7 +427,7 @@ def register_firmware_endpoints(app):
             }), 200
 
         version = str(raw).strip()
-        if not VERSION_RE.match(version):
+        if not VERSION_RE.fullmatch(version):
             return jsonify({
                 "status": "error",
                 "message": "version muss die Form 9.16 haben"

@@ -158,7 +158,7 @@ class FirmwareSignaturTest(unittest.TestCase):
         self._assets(signatur=b'\x30' * 513)
         body, status = self._sync()
         self.assertEqual(status, 502)
-        self.assertEqual(body['message'], 'Signatur: Asset groesser als erlaubt (512 Bytes)')
+        self.assertEqual(body['message'], 'Signatur konnte nicht gespiegelt werden')
         self.assertFalse((self.verzeichnis / VERSION / 'release.json').exists())
 
     def test_signatur_mit_512_byte_wird_angenommen(self):
@@ -235,6 +235,38 @@ class FirmwareSignaturTest(unittest.TestCase):
         body, status = self._route('/api/firmware/release', 'POST')()
         self.assertEqual(status, 200)
         self.assertEqual(body['released'], VERSION)
+
+    # --- Eingaben von außen: keine Pfade außerhalb des Spiegels, keine internen Fehlertexte ---
+
+    def test_verboten_version_mit_zeilenumbruch(self):
+        with self.assertRaises(ValueError):
+            firmware_mirror._mirror_paths('9.99\n')
+
+    def test_verboten_pfad_ausserhalb_des_spiegels(self):
+        with self.assertRaises(ValueError):
+            firmware_mirror._mirror_paths('../9.99')
+        self.assertIsNone(firmware_mirror._read_meta('../9.99'))
+
+    def test_erlaubt_gueltige_version_liegt_im_spiegel(self):
+        pfade = firmware_mirror._mirror_paths(VERSION)
+        self.assertEqual(pfade['dir'], self.verzeichnis / VERSION)
+
+    def test_downloadfehler_nennt_keine_details(self):
+        self._assets()
+        fehler = self.http.RequestException
+
+        def _get(url, **kwargs):
+            if url.startswith('asset://'):
+                raise fehler('Verbindung zu intern.example:8443 abgelehnt')
+            return _Antwort(payload={
+                'tag_name': f'v{VERSION}',
+                'assets': [{'name': n, 'browser_download_url': f'asset://{n}'} for n in self.assets],
+            })
+
+        self.http.get = _get
+        body, status = self._sync()
+        self.assertEqual(status, 502)
+        self.assertEqual(body['message'], 'Firmware konnte nicht gespiegelt werden')
 
 
 if __name__ == '__main__':
