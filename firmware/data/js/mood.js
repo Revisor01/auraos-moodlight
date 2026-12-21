@@ -1,24 +1,11 @@
-// mood.js - Dashboard-Funktionalität für Moodlight
+// Statistikseite: Verlauf, Einordnung und Schlagzeilen
 
-// Wie --score-* in style.css; Chart.js löst im Canvas keine CSS-Variablen auf.
-const SCORE_COLORS = {
-    sehrNegativ: '#e74c3c',
-    negativ: '#e67e22',
-    neutral: '#3498db',
-    positiv: '#6c3dbf',
-    sehrPositiv: '#8e44ad'
-};
-const PRIMARY_COLOR = '#8A2BE2';
+// Ruhige Vorgaben, bis die konfigurierten LED-Farben der Lampe geladen sind
+let MOOD_COLORS = ['#C8453C', '#D9853B', '#8A94A6', '#3F8FC4', '#4C6FD1'];
 
-// Wandelt einen Hex-Farbwert mit gewuenschter Deckkraft in ein rgba()-String um
-function hexToRgba(hex, alpha) {
-    hex = (hex || '').replace('#', '');
-    const num = parseInt(hex, 16);
-    const r = (num >> 16) & 0xFF;
-    const g = (num >> 8) & 0xFF;
-    const b = num & 0xFF;
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+const BACKEND_BASE = 'https://analyse.godsapp.de/api/moodlight';
+const CURRENT_URL = BACKEND_BASE + '/current';
+const HEADLINES_URL = BACKEND_BASE + '/headlines?limit=20';
 
 let allData = [];
 let filteredData = [];
@@ -87,12 +74,26 @@ let currentHours = 720;
 
 document.addEventListener('DOMContentLoaded', function() {
     setupTabs();
+    if (typeof Chart !== 'undefined') {
+        Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+        Chart.defaults.font.size = 12;
+        Chart.defaults.animation = false;
+    }
 
-    // Daten laden (initialer Default-Zeitraum, entspricht dem aktiven "week"-Tab)
-    loadData(currentHours).then(function(result) {
-        if (result) {
-            loadedHoursSet.add(currentHours);
-        }
+    // Farben zuerst, damit Diagramme und Skala gleich in den Lampenfarben erscheinen
+    loadLedColors().then(function() {
+        loadPercentileContext();
+        loadData(currentHours).then(function(result) {
+            if (result) {
+                loadedHoursSet.add(currentHours);
+            }
+        });
+    });
+    loadHeadlines();
+
+    // Diagramme lesen Farben beim Zeichnen, darum nach Themenwechsel neu zeichnen
+    window.addEventListener('themechange', function() {
+        if (allData.length) createAllCharts();
     });
 
     // Automatisches Neuladen alle 5 Minuten — nutzt den zuletzt gewählten Zeitraum
@@ -103,17 +104,14 @@ document.addEventListener('DOMContentLoaded', function() {
 let loadedHoursSet = new Set();
 
 function setupTabs() {
-    document.querySelectorAll('.nav-tabs li').forEach(tab => {
+    document.querySelectorAll('.seg button').forEach(tab => {
         tab.addEventListener('click', function() {
-            document.querySelectorAll('.nav-tabs li').forEach(t => {
+            document.querySelectorAll('.seg button').forEach(t => {
                 t.classList.remove('active');
+                t.setAttribute('aria-selected', 'false');
             });
             this.classList.add('active');
-
-            const rangeBadge = document.getElementById('range-badge');
-            if (rangeBadge) {
-                rangeBadge.textContent = this.textContent;
-            }
+            this.setAttribute('aria-selected', 'true');
 
             document.querySelectorAll('.tab-content').forEach(content => {
                 content.classList.remove('active');
@@ -128,7 +126,7 @@ function setupTabs() {
                 currentHours = hoursInt; // fuer Auto-Refresh merken
 
                 if (!loadedHoursSet.has(hoursInt)) {
-                    document.getElementById('loading-message').textContent = 'Lade Daten...';
+                    document.getElementById('loading-message').textContent = 'Verlauf wird geladen …';
                     // Erst bei Erfolg als geladen markieren, damit ein Fehlschlag beim nächsten Klick neu lädt.
                     loadData(hoursInt).then(function(result) {
                         if (result) {
@@ -148,13 +146,15 @@ function setupTabs() {
 }
 
 // History direkt vom Backend; CORS erlaubt den Zugriff.
-const BACKEND_HISTORY_URL = 'https://analyse.godsapp.de/api/moodlight/history';
+const BACKEND_HISTORY_URL = BACKEND_BASE + '/history';
 
 // Direkt vom Backend, um den ESP32 zu entlasten; bei Fehler über /api/stats des Geräts.
 function loadData(hours) {
     hours = hours || 720; // Default: Gesamter Zeitraum (30 Tage)
     currentHours = hours; // für Auto-Refresh merken, welcher Zeitraum zuletzt geladen wurde
-    document.getElementById('loading-message').textContent = 'Lade Daten...';
+    const msg = document.getElementById('loading-message');
+    msg.className = 'small';
+    msg.textContent = 'Verlauf wird geladen …';
 
     return fetch(BACKEND_HISTORY_URL + '?hours=' + hours)
     .then(response => {
@@ -190,15 +190,13 @@ function loadDataFromDeviceFallback(hours) {
                 console.error('Problem um Position 2048:', text.substring(2040, 2060));
             }
 
-            document.getElementById('loading-message').textContent =
-            'Fehler beim Parsen der JSON-Daten: ' + e.message;
+            showLoadError('Die Lampe hat unlesbare Daten geliefert. Seite neu laden.');
             throw e;
         }
     })
     .catch(error => {
         console.error('Fehler beim Laden der Daten (auch Fallback fehlgeschlagen):', error);
-        document.getElementById('loading-message').textContent =
-        'Fehler beim Laden der Daten: ' + error.message;
+        showLoadError('Verlauf nicht erreichbar (' + error.message + '). In fünf Minuten wird es erneut versucht.');
         return null;
     });
 }
@@ -206,8 +204,7 @@ function loadDataFromDeviceFallback(hours) {
 // Backend und Geräte-Fallback liefern dasselbe {count, data:[...]}-Format.
 function handleLoadDataResult(result) {
     if (result.error) {
-        document.getElementById('loading-message').textContent =
-        `Server-Fehler: ${result.error}`;
+        showLoadError('Der Server meldet: ' + result.error);
         console.error('Server-Fehler:', result.error);
         return null;
     }
@@ -215,18 +212,24 @@ function handleLoadDataResult(result) {
     if (result && result.data && Array.isArray(result.data)) {
         processRawData(result.data);
 
-        let message = `Daten geladen: ${result.data.length} Datenpunkte`;
+        // Nur erwähnen, wenn der Server gekürzt hat; die Anzahl steht unter dem Diagramm
+        let message = '';
         if (result.count && result.count > result.data.length) {
-            message += ` (von insgesamt ${result.count})`;
+            message = `Gezeigt werden ${result.data.length} von ${result.count} Werten.`;
         }
 
         document.getElementById('loading-message').textContent = message;
         return result;
     } else {
-        document.getElementById('loading-message').textContent =
-        'Keine Daten verfügbar oder falsches Format';
+        showLoadError('Für diesen Zeitraum liegen noch keine Werte vor.');
         return null;
     }
+}
+
+function showLoadError(text) {
+    const msg = document.getElementById('loading-message');
+    msg.textContent = text;
+    msg.className = 'small err-text';
 }
 
 // Verarbeite die Rohdaten vom Server
@@ -309,7 +312,7 @@ function calculateStatistics() {
         weekdayData[weekday].count += 1;
     });
     
-    const weekdayNames = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+    const weekdayNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
     weekdayAverages = Array.from({ length: 7 }, (_, i) => {
         return weekdayData[i] ? 
             { weekday: weekdayNames[i], value: weekdayData[i].sum / weekdayData[i].count } : 
@@ -353,82 +356,41 @@ function calculateStatistics() {
 
 // Statistik-Anzeige aktualisieren
 function updateStatsDisplay(stats) {
-    document.getElementById('avg-value').textContent = stats.avg.toFixed(2);
-    document.getElementById('min-value').textContent = stats.min.toFixed(2);
-    document.getElementById('max-value').textContent = stats.max.toFixed(2);
-    document.getElementById('count-value').textContent = stats.count.toLocaleString();
-    
-    displayTrend('avg-trend', stats.trend);
-    
-    const trendIndicator = document.getElementById('trend-indicator');
-    if (stats.trend > 0.1) {
-        trendIndicator.innerHTML = '<i class="fas fa-arrow-trend-up"></i> Positiver Trend';
-        trendIndicator.className = 'chart-subtitle positive';
-    } else if (stats.trend < -0.1) {
-        trendIndicator.innerHTML = '<i class="fas fa-arrow-trend-down"></i> Negativer Trend';
-        trendIndicator.className = 'chart-subtitle negative';
-    } else {
-        trendIndicator.innerHTML = '<i class="fas fa-arrow-right"></i> Stabiler Trend';
-        trendIndicator.className = 'chart-subtitle neutral';
-    }
+    document.getElementById('avg-value').textContent = fmtNum(stats.avg, 2);
+    document.getElementById('min-value').textContent = fmtNum(stats.min, 2);
+    document.getElementById('max-value').textContent = fmtNum(stats.max, 2);
+    document.getElementById('count-value').textContent = stats.count.toLocaleString('de-DE');
+
+    const trend = stats.trend > 0.1 ? 'steigend' : stats.trend < -0.1 ? 'fallend' : 'stabil';
+    document.getElementById('trend-indicator').textContent = 'Tagesdurchschnitt ' + trend;
 }
 
-// Statistik-Anzeige zurücksetzen
 function resetStatsDisplay() {
-    document.getElementById('avg-value').textContent = '--';
-    document.getElementById('min-value').textContent = '--';
-    document.getElementById('max-value').textContent = '--';
-    document.getElementById('count-value').textContent = '--';
-    document.getElementById('avg-trend').innerHTML = '';
-    document.getElementById('min-trend').innerHTML = '';
-    document.getElementById('max-trend').innerHTML = '';
-    document.getElementById('trend-indicator').innerHTML = '';
+    ['avg-value', 'min-value', 'max-value', 'count-value'].forEach(id => {
+        document.getElementById(id).textContent = '–';
+    });
+    document.getElementById('trend-indicator').textContent = '';
 }
 
 // Charts löschen oder zurücksetzen
 function clearOrResetCharts() {
     Object.keys(charts).forEach(key => {
-        const chart = charts[key];
-        if (chart && typeof chart.destroy === 'function') {
-            console.log(`Destroying chart: ${key}`);
-            chart.destroy();
-            charts[key] = null;
-        } else {
-            charts[key] = null;
-        }
+        if (charts[key] && typeof charts[key].destroy === 'function') charts[key].destroy();
     });
     charts = {};
-    
-    const hourlyLegend = document.getElementById('hourly-legend');
-    const weekdayLegend = document.getElementById('weekday-legend');
-    if (hourlyLegend) hourlyLegend.innerHTML = '';
-    if (weekdayLegend) weekdayLegend.innerHTML = '';
-}
-
-// Trend-Anzeige
-function displayTrend(elementId, trend) {
-    const element = document.getElementById(elementId);
-    if (!element) return;
-    
-    if (trend > 0.05) {
-        element.innerHTML = '<i class="fas fa-arrow-up"></i> Steigend';
-        element.className = 'trend-indicator trend-up';
-    } else if (trend < -0.05) {
-        element.innerHTML = '<i class="fas fa-arrow-down"></i> Fallend';
-        element.className = 'trend-indicator trend-down';
-    } else {
-        element.innerHTML = '<i class="fas fa-minus"></i> Stabil';
-        element.className = 'trend-indicator trend-neutral';
-    }
+    const legend = document.getElementById('hourly-legend');
+    if (legend) legend.innerHTML = '';
 }
 
 // Chart.js löst keine CSS-Variablen auf, daher getComputedStyle für Hell und Dunkel.
 function getThemeChartColors() {
-    const styles = getComputedStyle(document.body);
-    return {
-        textMuted: styles.getPropertyValue('--text-muted').trim() || '#6c757d',
-        border: styles.getPropertyValue('--border').trim() || '#e9ecef'
-    };
+    const st = getComputedStyle(document.documentElement);
+    const v = name => st.getPropertyValue(name).trim();
+    return { textMuted: v('--fg-low'), border: v('--line'), fg: v('--fg'), mid: v('--fg-mid'), surface: v('--surface'), mood: v('--mood') || '#8A94A6' };
+}
+
+function tooltipStyle(theme) {
+    return { backgroundColor: theme.fg, titleColor: theme.surface, bodyColor: theme.surface, displayColors: false, cornerRadius: 8, padding: 8 };
 }
 
 // Als Funktionen, damit jede Neuerstellung die aktuellen Theme-Farben liest.
@@ -437,24 +399,21 @@ function getCommonLineChartOptions() {
     return {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
         plugins: {
             title: { display: false },
             legend: { display: false },
-            tooltip: {
-                mode: 'index',
-                intersect: false,
-                callbacks: {
-                    label: context => `Wert: ${context.parsed.y.toFixed(2)}`
-                }
-            }
+            tooltip: Object.assign(tooltipStyle(theme), {
+                callbacks: { label: context => `Wert: ${fmtNum(context.parsed.y, 2)}` }
+            })
         },
         scales: {
             x: {
-                ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, color: theme.textMuted },
-                grid: { display: false }
+                ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: window.innerWidth < 600 ? 4 : 8, color: theme.textMuted },
+                grid: { display: false, drawBorder: false }
             },
             y: {
-                ticks: { color: theme.textMuted },
+                ticks: { color: theme.textMuted, maxTicksLimit: 5, callback: v => fmtNum(v, 1) },
                 grid: { drawBorder: false, color: theme.border },
                 suggestedMin: -1,
                 suggestedMax: 1
@@ -471,15 +430,17 @@ function getCommonBarChartOptions() {
         plugins: {
             title: { display: false },
             legend: { display: false },
-            tooltip: { callbacks: { label: context => `Durchschnitt: ${context.parsed.y.toFixed(2)}` } }
+            tooltip: Object.assign(tooltipStyle(theme), {
+                callbacks: { label: context => `Durchschnitt: ${fmtNum(context.parsed.y, 2)}` }
+            })
         },
         scales: {
             x: {
-                ticks: { color: theme.textMuted },
-                grid: { display: false }
+                ticks: { color: theme.textMuted, maxRotation: 0, autoSkip: true, autoSkipPadding: 8 },
+                grid: { display: false, drawBorder: false }
             },
             y: {
-                ticks: { color: theme.textMuted },
+                ticks: { color: theme.textMuted, maxTicksLimit: 5, callback: v => fmtNum(v, 1) },
                 grid: { drawBorder: false, color: theme.border },
                 suggestedMin: -1,
                 suggestedMax: 1
@@ -599,13 +560,12 @@ function getAllTimeData() {
         datasets: [{
             label: 'Stimmungswert',
             data: chartData.map(d => d.value),
-            borderColor: PRIMARY_COLOR,
-            backgroundColor: hexToRgba(PRIMARY_COLOR, 0.10),
-            borderWidth: 2,
-            pointRadius: 1,
-            pointHoverRadius: 6,
+            borderColor: getThemeChartColors().mood,
+            borderWidth: 1.5,
+            pointRadius: 0,
+            pointHoverRadius: 4,
             tension: 0.2,
-            fill: true
+            fill: false
         }]
     };
 }
@@ -628,9 +588,8 @@ function getWeekData() {
             label: 'Täglicher Durchschnitt',
             data: weekData.map(d => d.value),
             backgroundColor: weekData.map(d => getColorBasedOnValue(d.value)),
-            borderColor: weekData.map(d => getColorBasedOnValue(d.value, 1)),
-            borderWidth: 1,
-            borderRadius: 4
+            borderRadius: 2,
+            maxBarThickness: 48
         }]
     };
 }
@@ -659,13 +618,12 @@ function getDayData() {
         datasets: [{
             label: 'Stündlicher Wert (letzter Tag)',
             data: lastDayDisplayData.map(d => d.value),
-            borderColor: PRIMARY_COLOR,
-            backgroundColor: hexToRgba(PRIMARY_COLOR, 0.10),
-            borderWidth: 2,
-            pointRadius: 2,
-            pointHoverRadius: 5,
-            fill: true,
-            tension: 0.3
+            borderColor: getThemeChartColors().mood,
+            borderWidth: 1.5,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            fill: false,
+            tension: 0.2
         }]
     };
 }
@@ -687,18 +645,15 @@ function getHourlyData() {
         datasets: [{
             label: 'Durchschnittlicher Stimmungswert',
             data: values,
-            backgroundColor: values.map(getColorBasedOnValue),
-            borderColor: values.map(v => getColorBasedOnValue(v, 1)),
-            borderWidth: 1,
-            borderRadius: 4
+            backgroundColor: values.map(v => getColorBasedOnValue(v)),
+            borderRadius: 2
         }]
     };
 }
 
 function createWeekdayChart() {
     createOrUpdateChart('weekday', 'weekday-chart', 'bar', getWeekdayData, getCommonBarChartOptions());
-    createLegend('weekday-legend');
-}
+    }
 
 function updateWeekdayChart() {
     updateChart('weekday', getWeekdayData);
@@ -712,10 +667,8 @@ function getWeekdayData() {
         datasets: [{
             label: 'Durchschnitt nach Wochentag',
             data: values,
-            backgroundColor: values.map(getColorBasedOnValue),
-            borderColor: values.map(v => getColorBasedOnValue(v, 1)),
-            borderWidth: 1,
-            borderRadius: 4
+            backgroundColor: values.map(v => getColorBasedOnValue(v)),
+            borderRadius: 2
         }]
     };
 }
@@ -730,15 +683,15 @@ function updateDistributionChart() {
 
 function getDistributionData() {
     const buckets = [
-        { range: [-1, -0.7], label: 'Sehr negativ', color: hexToRgba(SCORE_COLORS.sehrNegativ, 0.9) },
-        { range: [-0.7, -0.4], label: 'Negativ', color: hexToRgba(SCORE_COLORS.sehrNegativ, 0.7) },
-        { range: [-0.4, -0.1], label: 'Leicht negativ', color: hexToRgba(SCORE_COLORS.negativ, 0.8) },
-        { range: [-0.1, 0.1], label: 'Neutral', color: hexToRgba(SCORE_COLORS.neutral, 0.8) },
-        { range: [0.1, 0.4], label: 'Leicht positiv', color: hexToRgba(SCORE_COLORS.positiv, 0.7) },
-        { range: [0.4, 0.7], label: 'Positiv', color: hexToRgba(SCORE_COLORS.sehrPositiv, 0.7) },
-        { range: [0.7, 1.1], label: 'Sehr positiv', color: hexToRgba(SCORE_COLORS.sehrPositiv, 0.9) }
+        { range: [-1, -0.7], label: 'Sehr negativ' },
+        { range: [-0.7, -0.4], label: 'Negativ' },
+        { range: [-0.4, -0.1], label: 'Leicht negativ' },
+        { range: [-0.1, 0.1], label: 'Neutral' },
+        { range: [0.1, 0.4], label: 'Leicht positiv' },
+        { range: [0.4, 0.7], label: 'Positiv' },
+        { range: [0.7, 1.1], label: 'Sehr positiv' }
     ];
-    
+
     const bucketCounts = buckets.map(bucket => ({
         ...bucket,
         count: filteredData.filter(item => item.value >= bucket.range[0] && item.value < bucket.range[1]).length
@@ -749,9 +702,9 @@ function getDistributionData() {
         datasets: [{
             label: 'Anzahl der Messungen',
             data: bucketCounts.map(b => b.count),
-            backgroundColor: bucketCounts.map(b => b.color),
-            borderWidth: 1,
-            borderRadius: 4
+            backgroundColor: getThemeChartColors().textMuted,
+            borderRadius: 2,
+            maxBarThickness: 16
         }]
     };
 }
@@ -765,15 +718,15 @@ function getDistributionOptions() {
         plugins: {
             title: { display: false },
             legend: { display: false },
-            tooltip: {
+            tooltip: Object.assign(tooltipStyle(theme), {
                 callbacks: {
-                    label: context => `Anzahl: ${context.raw} (${filteredData.length > 0 ? ((context.raw / filteredData.length) * 100).toFixed(1) : 0}%)`
+                    label: context => `Anzahl: ${context.raw} (${filteredData.length > 0 ? ((context.raw / filteredData.length) * 100).toFixed(1) : 0} %)`
                 }
-            }
+            })
         },
         scales: {
-            x: { ticks: { color: theme.textMuted }, grid: { drawBorder: false, color: theme.border } },
-            y: { ticks: { color: theme.textMuted }, grid: { drawBorder: false, color: theme.border } }
+            x: { ticks: { color: theme.textMuted, maxTicksLimit: 5 }, grid: { drawBorder: false, color: theme.border } },
+            y: { ticks: { color: theme.textMuted }, grid: { display: false, drawBorder: false } }
         }
     };
 }
@@ -795,20 +748,20 @@ function getTrendData() {
             {
                 label: 'Täglicher Durchschnitt',
                 data: dailyAverages.map(d => d.value),
-                borderColor: PRIMARY_COLOR,
-                backgroundColor: hexToRgba(PRIMARY_COLOR, 0.10),
-                borderWidth: 2,
-                pointRadius: 4,
-                pointHoverRadius: 6,
+                borderColor: getThemeChartColors().mid,
+                borderWidth: 1.5,
+                pointRadius: 2,
+                pointBackgroundColor: getThemeChartColors().mid,
+                pointHoverRadius: 4,
                 fill: false,
                 tension: 0.1
             },
             ...(trendLine.length > 0 ? [{
                 label: 'Trend',
                 data: trendLine,
-                borderColor: SCORE_COLORS.neutral,
-                borderWidth: 2,
-                borderDash: [5, 5],
+                borderColor: getThemeChartColors().textMuted,
+                borderWidth: 1,
+                borderDash: [4, 4],
                 pointRadius: 0,
                 fill: false,
                 tension: 0
@@ -839,42 +792,29 @@ function calculateTrendLine(data) {
 }
 
 // Schwellwerte wie scoreClass() im Dashboard der Sentiment-API.
-function getColorBasedOnValue(value, alpha = 0.7) {
-    if (value >= 0.30) return hexToRgba(SCORE_COLORS.sehrPositiv, alpha);
-    if (value >= 0.10) return hexToRgba(SCORE_COLORS.positiv, alpha);
-    if (value >= -0.20) return hexToRgba(SCORE_COLORS.neutral, alpha);
-    if (value >= -0.50) return hexToRgba(SCORE_COLORS.negativ, alpha);
-    return hexToRgba(SCORE_COLORS.sehrNegativ, alpha);
+function getColorBasedOnValue(value) {
+    if (value >= 0.30) return MOOD_COLORS[4];
+    if (value >= 0.10) return MOOD_COLORS[3];
+    if (value >= -0.20) return MOOD_COLORS[2];
+    if (value >= -0.50) return MOOD_COLORS[1];
+    return MOOD_COLORS[0];
 }
 
-// Legende erstellen
 function createLegend(elementId) {
     const legend = document.getElementById(elementId);
     if (!legend) return;
-    
     legend.innerHTML = '';
-    
-    const categories = [
-        { label: 'Sehr positiv (≥0.30)', color: getColorBasedOnValue(0.3) },
-        { label: 'Positiv (0.10-0.30)', color: getColorBasedOnValue(0.1) },
-        { label: 'Neutral (-0.20-0.10)', color: getColorBasedOnValue(0) },
-        { label: 'Negativ (-0.50 bis -0.20)', color: getColorBasedOnValue(-0.3) },
-        { label: 'Sehr negativ (<-0.50)', color: getColorBasedOnValue(-0.6) }
-    ];
-    
-    categories.forEach(category => {
-        const item = document.createElement('div');
+    [
+        ['Sehr negativ unter \u22120.50', -0.6], ['Negativ bis \u22120.20', -0.3],
+        ['Neutral bis 0.10', 0], ['Positiv bis 0.30', 0.1], ['Sehr positiv ab 0.30', 0.3]
+    ].forEach(([label, v]) => {
+        const item = document.createElement('li');
         item.className = 'legend-item';
-        
-        const color = document.createElement('div');
+        const color = document.createElement('span');
         color.className = 'legend-color';
-        color.style.backgroundColor = category.color;
-        
-        const label = document.createElement('span');
-        label.textContent = category.label;
-        
+        color.style.backgroundColor = getColorBasedOnValue(v);
         item.appendChild(color);
-        item.appendChild(label);
+        item.appendChild(document.createTextNode(label));
         legend.appendChild(item);
     });
 }
@@ -885,7 +825,7 @@ function generateSummary(stats) {
     if (!summaryElement) return;
     
     if (isNaN(stats.avg)) {
-        summaryElement.innerHTML = "Nicht genügend Daten für eine Zusammenfassung vorhanden.";
+        summaryElement.textContent = "Nicht genügend Daten für eine Zusammenfassung vorhanden.";
         return;
     }
     
@@ -922,10 +862,90 @@ function generateSummary(stats) {
     
     const summary = `
         Basierend auf ${stats.count} Messungen im Zeitraum vom ${startDateStr} bis ${endDateStr}
-        ist die allgemeine Stimmung der Weltlage <strong>${mood}</strong> mit einem Durchschnittswert von ${stats.avg.toFixed(2)}.
+        ist die allgemeine Stimmung der Weltlage ${mood} mit einem Durchschnittswert von ${fmtNum(stats.avg, 2)}.
         Im Verlauf dieses Zeitraums hat sich die Stimmung ${trend}. Die Stimmungslage ist ${volatility},
-        mit Werten zwischen ${stats.min.toFixed(2)} und ${stats.max.toFixed(2)}.
+        mit Werten zwischen ${fmtNum(stats.min, 2)} und ${fmtNum(stats.max, 2)}.
     `;
     
-    summaryElement.innerHTML = summary.replace(/\s+/g, ' ').trim();
+    summaryElement.textContent = summary.replace(/\s+/g, ' ').trim();
+}
+
+// ===== Lampenfarben, Einordnung, Schlagzeilen =====
+
+// Konfigurierte Farben vom Gerät, sonst bleiben die Vorgaben
+function loadLedColors() {
+    return fetch('/api/settings/colors')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (data && Array.isArray(data.colors) && data.colors.length === 5 &&
+                data.colors.every(c => /^#[0-9a-f]{6}$/i.test(c))) {
+                MOOD_COLORS = data.colors;
+            }
+        })
+        .catch(() => {});
+}
+
+function loadPercentileContext() {
+    fetch(CURRENT_URL)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (!data || data.status !== 'success') return;
+            const score = parseFloat(data.sentiment);
+            document.getElementById('mood-value').textContent = fmtNum(score, 2);
+            renderScale({
+                score: score,
+                percentile: data.percentile,
+                ledIndex: data.led_index != null ? data.led_index : 2,
+                ledColors: MOOD_COLORS,
+                thresholds: data.thresholds,
+                historical: data.historical
+            });
+        })
+        .catch(() => {
+            // Backend nicht erreichbar, der Abschnitt bleibt ausgeblendet
+        });
+}
+
+function renderHeadlines(headlines) {
+    const container = document.getElementById('headlines-list');
+    container.innerHTML = '';
+    if (!headlines || headlines.length === 0) {
+        container.innerHTML = '<p class="small">Noch keine bewerteten Schlagzeilen.</p>';
+        return;
+    }
+    headlines.forEach(h => {
+        // textContent statt innerHTML: Schlagzeilen stammen aus fremden Feeds
+        const item = document.createElement('div');
+        item.className = 'headline-item';
+        const score = document.createElement('span');
+        score.className = 'headline-score';
+        score.textContent = typeof h.sentiment_score === 'number' ? fmtNum(h.sentiment_score, 2) : '–';
+        const text = document.createElement('span');
+        text.textContent = h.headline;
+        const feed = document.createElement('span');
+        feed.className = 'headline-feed';
+        feed.textContent = h.feed_name || h.source_name || '';
+        item.append(score, text, feed);
+        container.appendChild(item);
+    });
+}
+
+function loadHeadlines() {
+    fetch(HEADLINES_URL)
+        .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
+        .then(data => {
+            if (data.status === 'success') {
+                renderHeadlines(data.headlines);
+            } else {
+                document.getElementById('headlines-list').innerHTML =
+                    '<p class="small err-text">Schlagzeilen konnten nicht geladen werden.</p>';
+            }
+        })
+        .catch(() => {
+            document.getElementById('headlines-list').innerHTML =
+                '<p class="small err-text">Analyse-Server nicht erreichbar, darum keine Schlagzeilen.</p>';
+        });
 }

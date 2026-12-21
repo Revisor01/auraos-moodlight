@@ -1,201 +1,105 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="AuraOS Moodlight — KI-gestütztes Stimmungslicht basierend auf Weltlage-Analyse">
-    <title>AuraOS Moodlight</title>
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap"></noscript>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AuraOS Moodlight: die Lage der Nachrichten als Farbe">
+<title>AuraOS Moodlight</title>
+<script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
+<link rel="stylesheet" href="/css/style.css?v=10">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 </head>
 <body>
-    <script>if(localStorage.getItem('darkMode')==='true')document.body.classList.add('dark');</script>
-    <div class="header">
-        <div class="title">AuraOS Moodlight<span class="version" id="version">Lädt...</span></div>
-        <div class="header-controls">
-            <a href="/setup" class="btn btn-sm" aria-label="Einstellungen öffnen">
-                <i class="fas fa-cog" aria-hidden="true"></i> Einstellungen
-            </a>
-            <a href="/mood" class="btn btn-sm" aria-label="Statistik Ansicht öffnen">
-                <i class="fas fa-chart-line" aria-hidden="true"></i> Statistik
-            </a>
-            <button id="theme-btn" class="btn btn-sm" onclick="toggleDarkMode()" aria-label="Zwischen Hell- und Dunkelmodus wechseln">☼</button>
-        </div>
-    </div>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><span class="dot" aria-hidden="true"></span>AuraOS Moodlight <span class="ver" id="version"></span></a>
+    <nav class="nav" aria-label="Seiten">
+      <a href="/" aria-current="page">Übersicht</a>
+      <a href="/mood">Statistik</a>
+      <a href="/setup">Einstellungen</a>
+      <button id="theme-btn" type="button" onclick="toggleDarkMode()">Dunkel</button>
+    </nav>
+  </header>
 
-    <!-- Update-Hinweis: erscheint nur, wenn eine freigegebene Version bereitsteht -->
-    <div id="update-banner" style="display:none; margin-bottom:1rem; padding:0.85rem 1.15rem;
-         background:rgba(46,125,70,0.12); border:1px solid rgba(46,125,70,0.35);
-         border-radius:8px; align-items:center; gap:0.85rem; flex-wrap:wrap;">
-        <i class="fas fa-cloud-arrow-down" aria-hidden="true" style="color:#2d7d46;"></i>
-        <span style="flex:1; font-size:0.9rem; color:var(--text);">
-            <strong>Version <span id="update-banner-version">—</span> ist verfügbar.</strong>
-            <span style="color:var(--text-muted);">Installierte Version: <span id="update-banner-current">—</span></span>
-        </span>
-        <a id="update-banner-notes" href="#" target="_blank" rel="noopener noreferrer"
-           class="btn btn-sm" style="display:none;">
-            <i class="fas fa-list" aria-hidden="true"></i> Was ist neu?
-        </a>
-        <a href="/setup#ui-update" class="btn btn-sm">
-            <i class="fas fa-download" aria-hidden="true"></i> Installieren
-        </a>
+  <div id="update-banner" class="panel row" style="display:none">
+    <p class="note"><span class="mid">Version <span id="update-banner-version">–</span> ist verfügbar, installiert ist <span id="update-banner-current">–</span>.</span></p>
+    <div class="actions" style="margin:0">
+      <a id="update-banner-notes" class="btn btn-text" href="#" target="_blank" rel="noopener noreferrer" style="display:none">Was ist neu?</a>
+      <a class="btn" href="/setup#ui-update">Update ansehen</a>
     </div>
+  </div>
+
+  <main>
+    <section class="panel" id="weltlage" aria-labelledby="weltlage-h">
+      <div class="row" style="align-items:flex-start">
+        <h1 class="h3 mid" id="weltlage-h">Weltlage</h1>
+        <button class="btn btn-2" type="button" onclick="refreshSentiment()" id="refresh-btn"><span id="refresh-btn-label">Jetzt abrufen</span></button>
+      </div>
+      <div class="score" aria-live="polite">
+        <span class="score-num" id="mood-value">–</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span class="score-cat" id="mood-class">Wird geladen …</span>
+      </div>
+      <p class="lead" id="pct-desc"></p>
+
+      <div id="percentile-section" style="display:none">
+        <div class="scale" id="pct-scale" aria-hidden="true"></div>
+        <div class="scale-vals">
+          <span><b id="pct-min">–</b>Minimum</span>
+          <span><b id="pct-median">–</b>Median</span>
+          <span><b id="pct-max">–</b>Maximum</span>
+        </div>
+        <ul class="legend" id="pct-steps" aria-label="Farbzuordnung der Lampe"></ul>
+        <p class="small section" id="pct-count">Die Farbe vergleicht den Wert mit den letzten 7 Tagen, nicht mit der festen Skala von −1 bis +1.</p>
+        <p class="small warn-text" id="pct-fallback" style="display:none">Noch wenige Werte: Die Lampe nutzt vorläufige Schwellen, bis drei Analysen vorliegen.</p>
+      </div>
+    </section>
 
     <div class="grid">
-        <div class="card" id="weltlage-card">
-            <h2><i class="fas fa-globe-europe" aria-hidden="true"></i> Aktuelle Weltlage</h2>
-
-            <!-- Score + Gauge -->
-            <div class="gauge">
-                <div class="gauge-fill" id="mood-gauge"></div>
-            </div>
-            <div class="section" style="text-align:center">
-                <div class="stat-value score-neutral" id="mood-value">--</div>
-                <div class="mood mood-neutral" id="mood-class">Neutral</div>
-            </div>
-
-            <!-- Perzentil-Sektion im mood.html-Stil -->
-            <div id="percentile-section" style="display:none; margin-top:20px; padding-top:20px; border-top:1px solid var(--border);">
-                <h3 style="font-size:0.95rem; margin-bottom:6px; font-weight:600; color:var(--text); display:flex; align-items:center; gap:0.5rem;">
-                    <i class="fas fa-chart-line" aria-hidden="true"></i> Einordnung der Weltlage
-                </h3>
-                <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:16px; line-height:1.5;">
-                    Die LED-Farbe basiert auf dem <strong>Vergleich mit den letzten 7 Tagen</strong>.
-                    Ein negativer Score kann trotzdem eine „bessere" Farbe zeigen, wenn die Woche insgesamt noch negativer war.
-                </p>
-
-                <!-- Perzentil-Badge + Beschreibung -->
-                <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem; flex-wrap:wrap;">
-                    <div id="pct-badge" style="background:var(--primary); color:white; border-radius:6px; padding:0.4rem 1rem; font-size:1.1rem; font-weight:700;">--</div>
-                    <div id="pct-desc" style="font-size:0.85rem; color:var(--text-muted); flex:1;"></div>
-                </div>
-
-                <!-- Regenbogen-Balken wie auf Statistik-Seite -->
-                <div id="pct-bar-wrap" style="position:relative; height:28px; margin:0.75rem 0 0.5rem;">
-                    <div style="position:absolute; top:7px; left:0; right:0; height:14px; background:var(--border); border-radius:7px;"></div>
-                    <div id="pct-range" style="position:absolute; top:7px; height:14px; background:linear-gradient(to right, var(--score-sehr-negativ), var(--score-negativ), var(--score-neutral), var(--score-positiv), var(--score-sehr-positiv)); border-radius:7px;"></div>
-                    <div id="pct-needle" style="position:absolute; top:2px; width:4px; height:24px; background:var(--text); border-radius:2px; transform:translateX(-50%); box-shadow:0 1px 4px rgba(0,0,0,0.35);"></div>
-                    <div id="pct-ticks"></div>
-                </div>
-                <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--text-muted); margin-top:2rem; margin-bottom:0.5rem;">
-                    <span><strong id="pct-min" style="display:block; font-size:0.95rem; color:var(--text); font-family:'Courier New',Courier,monospace;">--</strong>Min (7 Tage)</span>
-                    <span style="text-align:center;"><strong id="pct-median" style="display:block; font-size:0.95rem; color:var(--text); font-family:'Courier New',Courier,monospace;">--</strong>Median</span>
-                    <span style="text-align:right;"><strong id="pct-max" style="display:block; font-size:0.95rem; color:var(--text); font-family:'Courier New',Courier,monospace;">--</strong>Max (7 Tage)</span>
-                </div>
-                <p style="font-size:0.78rem; color:var(--text-muted); margin-top:0.25rem;" id="pct-count"></p>
-
-                <!-- LED-Erklärung -->
-                <div id="pct-led-explain" style="display:flex; align-items:center; gap:0.75rem; margin-top:1rem; padding:0.75rem 1rem; background:var(--border); border-radius:8px;">
-                    <div id="pct-led-dot" style="width:18px; height:18px; border-radius:50%; flex-shrink:0; box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div>
-                    <div id="pct-led-text" style="font-size:0.82rem; color:var(--text); line-height:1.45;"></div>
-                </div>
-
-                <div id="pct-fallback" style="display:none; font-size:0.82rem; margin-top:0.75rem; padding:0.75rem 1rem; background:rgba(255,193,7,0.1); border:1px solid rgba(255,204,2,0.3); border-radius:6px; color:var(--text-muted);">
-                    Wenige Datenpunkte — Backend nutzt Fallback-Schwellwerte. Anzeige wird genauer nach 3+ Analysen.
-                </div>
-
-                <div style="margin-top:1.5rem;">
-                    <h4 style="font-size:0.9rem; margin-bottom:12px; font-weight:600; color:var(--text);">LED-Farbzuordnung via Perzentil-Schwellwerte</h4>
-                    <div id="pct-steps" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:10px;"></div>
-                </div>
-            </div>
-
-            <div class="buttons">
-                <button class="btn" onclick="refreshSentiment()" aria-label="Weltlage-Analyse aktualisieren">
-                    <i class="fas fa-sync-alt" aria-hidden="true"></i> <span id="refresh-btn-label">Aktualisieren</span>
-                </button>
-            </div>
+      <section class="panel" aria-labelledby="ctl-h">
+        <h2 class="h2" id="ctl-h">Steuerung</h2>
+        <div class="section" style="margin-top:16px">
+          <div class="row">
+            <label for="light-switch">Licht</label>
+            <!-- disabled bis zum ersten Status, sonst kann ein früher Klick den Zustand invertieren -->
+            <span class="switch"><input type="checkbox" id="light-switch" onchange="toggleLight()" disabled><span class="slider"></span></span>
+          </div>
+          <div class="row">
+            <label for="mode-switch">Farbe folgt der Weltlage</label>
+            <span class="switch"><input type="checkbox" id="mode-switch" onchange="toggleMode()" disabled><span class="slider"></span></span>
+          </div>
         </div>
-
-        <div class="card">
-            <h2>
-                <span class="card-icon"><i class="fas fa-sliders-h" aria-hidden="true"></i></span>
-                Steuerung
-                <span class="version" id="mode-text">Auto</span>
-            </h2>
-            <div class="led-row" id="leds" aria-label="LED-Vorschau"></div>
-            <div class="control-group">
-                <div class="flex">
-                    <span>Licht</span>
-                    <label class="switch">
-                        <!-- disabled bis zum ersten Status, sonst kann ein früher Klick den Zustand invertieren -->
-                        <input type="checkbox" id="light-switch" onchange="toggleLight()" disabled aria-label="Licht ein/ausschalten">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-                <div class="flex">
-                    <span>Auto-Modus</span>
-                    <label class="switch">
-                        <input type="checkbox" id="mode-switch" onchange="toggleMode()" disabled aria-label="Zwischen Auto-Modus und manuellem Modus wechseln">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-            </div>
-            <div class="section">
-                <label for="brightness">Helligkeit</label>
-                <!-- pointerdown/pointerup setzen ein Flag, damit der Status-Poll den Wert beim Ziehen nicht überschreibt -->
-                <input type="range" class="range" id="brightness" min="10" max="255" value="255"
-                    oninput="document.getElementById('brightness-val').textContent=this.value"
-                    onchange="setBrightness(this.value)"
-                    onpointerdown="window.brightnessSliderActive=true"
-                    onpointerup="window.brightnessSliderActive=false"
-                    aria-valuemin="10" aria-valuemax="255" aria-valuenow="255">
-                <div class="control-label">Wert: <span id="brightness-val">255</span></div>
-            </div>
-            <div class="section">
-                <label>Farbe</label>
-                <div class="color-grid" id="color-grid" role="radiogroup" aria-label="Farbauswahl"></div>
-            </div>
+        <div class="field" style="margin-top:24px">
+          <div class="row" style="min-height:0"><label for="brightness">Helligkeit</label><span class="small" id="brightness-val">–</span></div>
+          <!-- pointerdown/pointerup setzen ein Flag, damit der Status-Poll den Wert beim Ziehen nicht überschreibt -->
+          <input type="range" class="range" id="brightness" min="10" max="255" value="255"
+            oninput="showBrightness(this.value)" onchange="setBrightness(this.value)"
+            onpointerdown="window.brightnessSliderActive=true" onpointerup="window.brightnessSliderActive=false">
         </div>
-
-        <div class="card">
-            <h2><span class="card-icon"><i class="fas fa-heartbeat" aria-hidden="true"></i></span> System Status</h2>
-            <div class="stat-tiles">
-                <div class="stat-tile">
-                    <span class="stat-label">WLAN</span>
-                    <span class="stat-value">
-                        <span id="wifi-status">--</span>
-                        <span id="wifi-ind" class="badge">--</span>
-                    </span>
-                </div>
-                <div class="stat-tile">
-                    <span class="stat-label">MQTT</span>
-                    <span class="stat-value">
-                        <span id="mqtt-status">--</span>
-                        <span id="mqtt-ind" class="badge">--</span>
-                    </span>
-                </div>
-                <div class="stat-tile">
-                    <span class="stat-label">Uptime</span>
-                    <span class="stat-value" id="uptime">--</span>
-                </div>
-                <div class="stat-tile">
-                    <span class="stat-label">WiFi Signal</span>
-                    <span class="stat-value" id="rssi">--</span>
-                </div>
-                <div class="stat-tile" id="dht-row">
-                    <span class="stat-label">Temp / Luftfeuchte</span>
-                    <span class="stat-value" id="dht">--</span>
-                </div>
-                <div class="stat-tile">
-                    <span class="stat-label">Speicher</span>
-                    <span class="stat-value" id="heap">--</span>
-                </div>
-            </div>
-            <div class="buttons">
-                <button class="btn btn-danger" onclick="if(confirm('Gerät neustarten?')) window.location.href='/restart'" aria-label="Gerät neustarten">
-                    <i class="fas fa-power-off" aria-hidden="true"></i> Neustarten
-                </button>
-            </div>
+        <div class="field" style="margin-top:24px">
+          <span class="label" id="color-h">Feste Farbe</span>
+          <div class="color-grid" id="color-grid" role="group" aria-labelledby="color-h"></div>
+          <p class="help">Eine feste Farbe schaltet die Weltlage-Farbe ab.</p>
         </div>
+      </section>
 
+      <section class="panel" aria-labelledby="dev-h">
+        <h2 class="h2" id="dev-h">Gerät</h2>
+        <dl class="facts section" style="margin-top:16px">
+          <dt>WLAN</dt><dd><span id="wifi-status">–</span> <span class="small" id="rssi"></span></dd>
+          <dt>MQTT</dt><dd id="mqtt-status">–</dd>
+          <dt>Läuft seit</dt><dd id="uptime">–</dd>
+          <dt id="dht-row-label">Raumklima</dt><dd id="dht">–</dd>
+          <dt>Freier Arbeitsspeicher</dt><dd id="heap">–</dd>
+          <dt id="status-led-label" style="display:none">Status-LED</dt><dd id="status-led" style="display:none"></dd>
+        </dl>
+        <div class="actions">
+          <button class="btn btn-danger" type="button" onclick="if(confirm('Lampe neu starten?')) window.location.href='/restart'">Neu starten</button>
+        </div>
+      </section>
     </div>
-
-    <script src="/js/script.js"></script>
+  </main>
+</div>
+<script src="/js/script.js?v=10"></script>
 </body>
 </html>
