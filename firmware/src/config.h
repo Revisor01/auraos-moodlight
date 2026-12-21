@@ -44,6 +44,8 @@
 #define MAX_RECONNECT_DELAY 300000            // 5 Minuten max WiFi Reconnect
 #define STATUS_LED_GRACE_MS 30000             // 30s bevor Status-LED aktiviert
 #define AP_TIMEOUT 300000                     // 5 Minuten AP-Modus Timeout
+#define SETUP_AP_FALLBACK_MS 900000           // 15 Min ohne jede WLAN-Verbindung seit Boot, dann Setup-AP
+#define WIFI_SETTLE_MS 3000                   // Hysterese nach Verbindung vor Dienststart und HTTP
 
 // Timing: MQTT
 #define MQTT_HEARTBEAT_INTERVAL 60000         // 1 Minute

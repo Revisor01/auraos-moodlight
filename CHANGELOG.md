@@ -75,8 +75,13 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   nach fünf Minuten erneut statt erst zur nächsten regulären Aktualisierung.
 - Liefert die Bewertung eine Schlagzeile doppelt und eine andere gar nicht, wird
   die Analyse verworfen, statt die fehlende Schlagzeile still als neutral zu zählen.
+- Erreicht die Lampe den Stimmungsdienst nicht, versucht sie es nach einer, zwei und dann alle fünf Minuten erneut statt erst nach einer halben Stunde.
+- Fällt der Stimmungsdienst aus, behält die Lampe ihre letzte Farbe, statt nach einer Stunde auf Neutral zu wechseln, als wäre die Lage neutral; den Ausfall zeigt das Status-Licht, und Home Assistant meldet die relative Stufe als unbekannt.
+- Ohne Farbstufe vom Stimmungsdienst ordnet die Lampe den Wert nach denselben Grenzen ein wie der Dienst; ein Wert zwischen 0,20 und 0,30 gilt jetzt als „positiv“, nicht als „sehr positiv“.
 
 ### Sicherheit
+- Findet die eingerichtete Lampe nach dem Einschalten ihr WLAN nicht, etwa weil der Router nach einem Stromausfall noch startet, öffnet sie nicht mehr sofort ihr offenes Einrichtungsnetz, sondern versucht es weiter und öffnet es erst nach 15 Minuten ohne jede Verbindung.
+- Die Lampe nimmt Befehle wie Neustart, Werksreset, Farbwechsel oder Firmware-Upload nicht mehr von fremden Webseiten an, die im Browser eines Geräts im selben Netz geöffnet sind; die eigene Oberfläche, curl und Automationen funktionieren weiter.
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.
 - Die Sperre nach falschen Passwörtern im Dashboard gilt jetzt je Absender. Bisher sperrten fünf Fehlversuche von irgendwem die Anmeldung für alle.
 - Die Schlagzeilen-Analyse auf Abruf startet nur noch mit Anmeldung im Dashboard. Bisher konnte jeder sie ohne Anmeldung auslösen und damit Kosten bei der KI-Analyse verursachen; die Lampe ist nicht betroffen.
