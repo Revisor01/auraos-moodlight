@@ -17,55 +17,65 @@ function stopLogPolling() {
     refreshLogInterval = null;
 }
 
+// Bereich zeigen und seine Werte laden; Klick, Auswahlfeld und Adresse (#hardware) laufen hier durch.
+function showTab(tabId) {
+    const pane = document.getElementById(tabId + '-tab');
+    if (!pane || !document.querySelector('.tab-link[data-tab="' + tabId + '"]')) return false;
+
+    document.querySelectorAll('.tab-content').forEach(tab => tab.classList.toggle('active', tab === pane));
+    document.querySelectorAll('.tab-link').forEach(link => {
+        const on = link.getAttribute('data-tab') === tabId;
+        link.classList.toggle('active', on);
+        link.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const select = document.getElementById('section-select');
+    if (select) select.value = tabId;
+
+    // Bei jedem Wechsel stoppen, für 'about' startet es unten neu.
+    stopLogPolling();
+
+    if (tabId === 'api') {
+        loadApiSettings();
+    } else if (tabId === 'colors') {
+        loadColorSettings();
+    } else if (tabId === 'about') {
+        loadSystemInfo();
+        loadStorageInfo2();
+        startLogPolling();
+    } else if (tabId === 'mqtt') {
+        loadMqttSettings();
+    } else if (tabId === 'hardware') {
+        loadHardwareSettings();
+    } else if (tabId === 'wifi') {
+        loadWifiStatusInfo();
+    }
+    return true;
+}
+
+// Adresse mitführen, damit Neuladen und Lesezeichen im selben Bereich landen.
+function openTab(tabId) {
+    if (showTab(tabId) && location.hash !== '#' + tabId) history.replaceState(null, '', '#' + tabId);
+}
+
+function tabFromHash() {
+    return (window.location.hash || '').replace('#', '');
+}
+
 function pageInit() {
     document.querySelectorAll('.tab-link').forEach(link => {
         link.addEventListener('click', function(e) {
             e.preventDefault();
-            const tabId = this.getAttribute('data-tab');
-
-            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
-            document.getElementById(tabId + '-tab').classList.add('active');
-            document.querySelectorAll('.tab-link').forEach(link => {
-                link.classList.remove('active');
-                link.setAttribute('aria-selected', 'false');
-            });
-            this.classList.add('active');
-            this.setAttribute('aria-selected', 'true');
-
-            // Bei jedem Wechsel stoppen, für 'about' startet es unten neu.
-            stopLogPolling();
-
-            if (tabId === 'api') {
-                loadApiSettings();
-            } else if (tabId === 'colors') {
-                loadColorSettings();
-            } else if (tabId === 'about') {
-                loadSystemInfo();
-                loadStorageInfo2();
-                startLogPolling();
-            } else if (tabId === 'mqtt') {
-                loadMqttSettings();
-            } else if (tabId === 'hardware') {
-                loadHardwareSettings();
-            } else if (tabId === 'wifi') {
-                loadWifiStatusInfo();
-            }
+            openTab(this.getAttribute('data-tab'));
         });
     });
+    const select = document.getElementById('section-select');
+    if (select) select.addEventListener('change', () => openTab(select.value));
 
-    // Sofort laden, damit die Version im Header erscheint; Standard-Tab ist "wifi".
+    // Version im Kopf; die Werte des Bereichs lädt schon initTab().
     loadSystemInfo();
-
-    const activeTab = document.querySelector('.tab-link.active');
-    if (activeTab) {
-        const tabId = activeTab.getAttribute('data-tab');
-        if (tabId === 'about') {
-            loadStorageInfo2();
-            startLogPolling();
-        } else if (tabId === 'wifi') {
-            loadWifiStatusInfo();
-        }
-    }
+    // script.js räumt beim Laden alle Log-Intervalle ab.
+    const current = document.querySelector('.tab-link.active');
+    if (current && current.getAttribute('data-tab') === 'about') startLogPolling();
 
     // Im Hintergrund kein Log-Polling; danach nur weiter, wenn der Info-Tab aktiv ist.
     document.addEventListener('visibilitychange', function() {
@@ -577,30 +587,19 @@ function toggleMqttSettings(enabled) {
     }
 }
 
-// /setup#ui-update öffnet den Update-Tab; DOMContentLoaded, weil onload auf CDN-Icons wartet.
-function applyTabFromHash() {
-    const hash = (window.location.hash || '').replace('#', '');
-    if (!hash) return;
-
-    const target = document.querySelector('.tab-link[data-tab="' + hash + '"]');
-    if (!target) return;
-
-    // Direkt umschalten, der Klick-Handler entsteht erst in pageInit().
-    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-    const pane = document.getElementById(hash + '-tab');
-    if (pane) pane.classList.add('active');
-    document.querySelectorAll('.tab-link').forEach(l => l.classList.remove('active'));
-    target.classList.add('active');
+// Erster Bereich aus der Adresse (/setup#hardware), sonst WLAN.
+function initTab() {
+    if (!showTab(tabFromHash())) showTab('wifi');
 }
 
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', applyTabFromHash);
+    document.addEventListener('DOMContentLoaded', initTab);
 } else {
-    applyTabFromHash();
+    initTab();
 }
 
 // Auch bei schon offener Seite dem Hash folgen (zweiter Klick aufs Banner).
-window.addEventListener('hashchange', applyTabFromHash);
+window.addEventListener('hashchange', () => showTab(tabFromHash()));
 
 // ===== Update =====
 

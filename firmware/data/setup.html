@@ -6,14 +6,15 @@
 <meta name="description" content="AuraOS Moodlight: Einstellungen der Lampe">
 <title>Einstellungen – AuraOS Moodlight</title>
 <script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
-<link rel="stylesheet" href="/css/style.css?v=11">
+<link rel="stylesheet" href="/css/style.css?v=12">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/"><span class="dot" aria-hidden="true"></span>AuraOS Moodlight <span class="ver" id="version"></span></a>
-    <nav class="nav" aria-label="Seiten">
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"></span><span class="sr-only">Menü</span></button>
+    <nav class="nav" id="site-nav" aria-label="Seiten">
       <a href="/">Übersicht</a>
       <a href="/mood">Statistik</a>
       <a href="/setup" aria-current="page">Einstellungen</a>
@@ -31,6 +32,18 @@
         <a href="#ui-update" class="tab-link" data-tab="ui-update" role="tab" aria-selected="false" aria-controls="ui-update-tab">Update</a>
         <a href="#hardware" class="tab-link" data-tab="hardware" role="tab" aria-selected="false" aria-controls="hardware-tab">Hardware</a>
         <a href="#about" class="tab-link" data-tab="about" role="tab" aria-selected="false" aria-controls="about-tab">Gerät und Protokoll</a>
+      </div>
+      <div class="section-pick">
+        <label for="section-select">Bereich</label>
+        <span class="select"><select id="section-select">
+          <option value="wifi">WLAN</option>
+          <option value="mqtt">MQTT</option>
+          <option value="api">Abruf und Sensor</option>
+          <option value="colors">Farben</option>
+          <option value="ui-update">Update</option>
+          <option value="hardware">Hardware</option>
+          <option value="about">Gerät und Protokoll</option>
+        </select></span>
       </div>
     </nav>
 
@@ -256,7 +269,7 @@
     </main>
   </div>
 </div>
-<script src="/js/script.js?v=11"></script>
-<script src="/js/setup.js?v=11"></script>
+<script src="/js/script.js?v=12"></script>
+<script src="/js/setup.js?v=12"></script>
 </body>
 </html>

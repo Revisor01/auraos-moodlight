@@ -6,8 +6,8 @@
 <meta name="description" content="AuraOS Moodlight: Verlauf und Einordnung der Weltlage">
 <title>Statistik – AuraOS Moodlight</title>
 <script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
-<link rel="stylesheet" href="/css/style.css?v=11">
-<link rel="stylesheet" href="/css/mood.css?v=10">
+<link rel="stylesheet" href="/css/style.css?v=12">
+<link rel="stylesheet" href="/css/mood.css?v=11">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"
         integrity="sha384-9MhbyIRcBVQiiC7FSd7T38oJNj2Zh+EfxS7/vjhBi4OOT78NlHSnzM31EZRWR1LZ"
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -17,7 +17,8 @@
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/"><span class="dot" aria-hidden="true"></span>AuraOS Moodlight <span class="ver" id="version"></span></a>
-    <nav class="nav" aria-label="Seiten">
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"></span><span class="sr-only">Menü</span></button>
+    <nav class="nav" id="site-nav" aria-label="Seiten">
       <a href="/">Übersicht</a>
       <a href="/mood" aria-current="page">Statistik</a>
       <a href="/setup">Einstellungen</a>
@@ -112,7 +113,7 @@
     </section>
   </main>
 </div>
-<script src="/js/script.js?v=11" defer></script>
-<script src="/js/mood.js?v=10" defer></script>
+<script src="/js/script.js?v=12" defer></script>
+<script src="/js/mood.js?v=11" defer></script>
 </body>
 </html>

@@ -117,6 +117,35 @@ function toggleDarkMode() {
   window.dispatchEvent(new Event('themechange'));
 }
 
+// ===== Menü am Handy =====
+
+function initMenu() {
+  const btn = document.querySelector('.menu-btn');
+  const nav = document.getElementById('site-nav');
+  if (!btn || !nav) return;
+  const isOpen = () => btn.getAttribute('aria-expanded') === 'true';
+  const set = (open, refocus) => {
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    nav.toggleAttribute('data-open', open);
+    if (!open && refocus) btn.focus();
+  };
+  btn.addEventListener('click', () => set(!isOpen()));
+  nav.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) set(false, true); });
+  document.addEventListener('click', (e) => {
+    if (isOpen() && !nav.contains(e.target) && !btn.contains(e.target)) set(false);
+  });
+  nav.addEventListener('focusout', (e) => {
+    if (isOpen() && e.relatedTarget && !nav.contains(e.relatedTarget) && e.relatedTarget !== btn) set(false);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initMenu);
+} else {
+  initMenu();
+}
+
 // ===== Lichtpunkt =====
 
 function applyMood(data) {
