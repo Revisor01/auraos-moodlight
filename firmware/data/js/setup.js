@@ -1,4 +1,5 @@
-// Default API URL (moodlight endpoint with caching)
+// Einstellungsseite der Lampe
+
 const DEFAULT_NEWS_API_URL = 'http://analyse.godsapp.de/api/moodlight/current';
 
 let feeds = [];
@@ -24,8 +25,12 @@ function pageInit() {
 
             document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
             document.getElementById(tabId + '-tab').classList.add('active');
-            document.querySelectorAll('.tab-link').forEach(link => link.classList.remove('active'));
+            document.querySelectorAll('.tab-link').forEach(link => {
+                link.classList.remove('active');
+                link.setAttribute('aria-selected', 'false');
+            });
             this.classList.add('active');
+            this.setAttribute('aria-selected', 'true');
 
             // Bei jedem Wechsel stoppen, für 'about' startet es unten neu.
             stopLogPolling();
@@ -84,10 +89,10 @@ function loadWifiStatusInfo() {
         .then(r => r.json())
         .then(data => {
             if (data.wifiConfigured && data.wifiSSID) {
-                el.textContent = 'Aktuell verbunden mit: ' + data.wifiSSID;
+                el.textContent = 'Verbunden mit \u201E' + data.wifiSSID + '\u201C.';
                 el.className = 'alert alert-info';
             } else {
-                el.textContent = 'Kein WLAN konfiguriert';
+                el.textContent = 'Noch kein WLAN eingerichtet.';
                 el.className = 'alert alert-warning';
             }
         })
@@ -157,13 +162,14 @@ function loadColorSettings() {
                     const colorName = data.colorNames && data.colorNames[index] ? 
                     data.colorNames[index] : `Farbe ${index+1}`;
                     
-                    const colorItem = document.createElement('div');
+                    const colorItem = document.createElement('label');
                     colorItem.className = 'color-item';
-                    
-                    const colorLabel = document.createElement('div');
+                    colorItem.setAttribute('for', `color-${index}`);
+
+                    const colorLabel = document.createElement('span');
                     colorLabel.className = 'color-label';
                     colorLabel.textContent = colorName;
-                    
+
                     const colorInput = document.createElement('input');
                     colorInput.type = 'color';
                     colorInput.id = `color-${index}`;
@@ -171,8 +177,8 @@ function loadColorSettings() {
                     colorInput.setAttribute('data-index', index);
                     colorInput.value = color;
                     
-                    colorItem.appendChild(colorLabel);
                     colorItem.appendChild(colorInput);
+                    colorItem.appendChild(colorLabel);
                     colorSettingsDiv.appendChild(colorItem);
                 });
             }
@@ -232,9 +238,10 @@ function showAllSettings() {
         const modalContent = document.createElement('div');
         modalContent.className = 'modal-content';
 
-        const closeBtn = document.createElement('span');
-        closeBtn.className = 'close-btn';
-        closeBtn.textContent = '×';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn btn-text close-btn';
+        closeBtn.textContent = 'Schließen';
         modalContent.appendChild(closeBtn);
 
         const settingsDisplay = document.createElement('div');
@@ -345,7 +352,7 @@ function saveWiFiSettings() {
     .then(response => response.text())
     .then(result => {
         if (result === 'OK') {
-            alert('WLAN-Einstellungen erfolgreich gespeichert. Gerät wird neu gestartet...');
+            alert('WLAN-Einstellungen erfolgreich gespeichert. Die Lampe startet neu …');
         } else {
             alert('Fehler beim Speichern der WLAN-Einstellungen: ' + result);
         }
@@ -368,7 +375,7 @@ function resetWiFi() {
     .then(response => response.text())
     .then(result => {
         if (result === 'OK') {
-            alert('WLAN-Einstellungen zurückgesetzt. Gerät wird neu gestartet...');
+            alert('WLAN-Einstellungen zurückgesetzt. Die Lampe startet neu …');
         } else {
             alert('Fehler beim Zurücksetzen der WLAN-Einstellungen: ' + result);
         }
@@ -408,7 +415,7 @@ function saveMQTTSettings() {
     .then(response => response.text())
     .then(result => {
         if (result === 'OK') {
-            alert('MQTT-Einstellungen erfolgreich gespeichert. Gerät wird neu gestartet...');
+            alert('MQTT-Einstellungen erfolgreich gespeichert. Die Lampe startet neu …');
         } else {
             alert('Fehler beim Speichern der MQTT-Einstellungen: ' + result);
         }
@@ -466,7 +473,7 @@ function testAPI() {
     }
 
     const spinner = document.getElementById('test-spinner');
-    spinner.innerHTML = '<div class="loading"></div>';
+    spinner.innerHTML = '<span class="loading"></span>';
 
     const data = {
         apiUrl: apiUrl
@@ -547,7 +554,7 @@ function resetDefaultColors() {
         }
     });
     
-    alert('Standardfarben wurden wiederhergestellt. Klicken Sie auf Speichern, um die Änderungen zu übernehmen.');
+    alert('Standardfarben wurden wiederhergestellt. Zum Übernehmen „Farben speichern“ wählen.');
 }
 
 // Save Hardware Settings
@@ -577,7 +584,7 @@ function saveHardwareSettings() {
     .then(response => response.text())
     .then(result => {
         if (result === 'OK') {
-            alert('Hardware-Einstellungen erfolgreich gespeichert. Gerät wird neu gestartet...');
+            alert('Hardware-Einstellungen erfolgreich gespeichert. Die Lampe startet neu …');
         } else if (result === 'Keine Änderungen') {
             alert('Keine Änderungen an den Hardware-Einstellungen erkannt');
         } else {
@@ -598,7 +605,7 @@ function resetAllSettings() {
     .then(response => response.text())
     .then(result => {
         if (result === 'OK') {
-            alert('Alle Einstellungen wurden zurückgesetzt. Gerät wird neu gestartet...');
+            alert('Alle Einstellungen wurden zurückgesetzt. Die Lampe startet neu …');
         } else {
             alert('Fehler beim Zurücksetzen der Einstellungen: ' + result);
         }
@@ -612,10 +619,10 @@ function resetAllSettings() {
 // WiFi scanning
 function scanWifi() {
     const spinner = document.getElementById('scan-spinner');
-    spinner.innerHTML = '<div class="loading"></div>';
+    spinner.innerHTML = '<span class="loading"></span>';
     
     const wifiList = document.getElementById('wifi-list');
-    wifiList.innerHTML = 'Suche nach WLAN-Netzwerken...';
+    wifiList.innerHTML = '<p class="small">Suche Netze in der Nähe …</p>';
     
     fetch('/wifiscan')
     .then(response => response.json())
@@ -627,7 +634,8 @@ function scanWifi() {
             data.networks.sort((a, b) => b.rssi - a.rssi);
             
             data.networks.forEach(network => {
-                const item = document.createElement('div');
+                const item = document.createElement('button');
+                item.type = 'button';
                 item.className = 'wifi-item';
                 item.onclick = function() {
                     document.getElementById('wifi-ssid').value = network.ssid;
@@ -648,14 +656,7 @@ function scanWifi() {
 
                 const signalDiv = document.createElement('div');
                 signalDiv.className = 'wifi-signal';
-                signalDiv.textContent = `${rssiStrength} (${network.rssi} dBm)`;
-                if (network.secure) {
-                    const lockSpan = document.createElement('span');
-                    lockSpan.className = 'wifi-secure';
-                    lockSpan.textContent = '🔒';
-                    signalDiv.appendChild(document.createTextNode(' '));
-                    signalDiv.appendChild(lockSpan);
-                }
+                signalDiv.textContent = `${rssiStrength}, ${network.secure ? 'gesichert' : 'offen'}`;
 
                 item.appendChild(nameDiv);
                 item.appendChild(signalDiv);
@@ -663,13 +664,17 @@ function scanWifi() {
                 wifiList.appendChild(item);
             });
         } else {
-            wifiList.innerHTML = 'Keine WLAN-Netzwerke gefunden';
+            wifiList.innerHTML = '<p class="small">Kein Netz gefunden. Näher an den Router stellen und erneut suchen.</p>';
         }
     })
     .catch(error => {
         spinner.innerHTML = '';
         console.error('Error scanning WiFi:', error);
-        wifiList.innerHTML = 'Fehler beim Scannen: ' + error.message;
+        wifiList.innerHTML = '';
+        const p = document.createElement('p');
+        p.className = 'small err-text';
+        p.textContent = 'Suche fehlgeschlagen: ' + error.message;
+        wifiList.appendChild(p);
     });
 }
 
@@ -683,7 +688,7 @@ function loadSystemInfo() {
             // Der Header-Span fehlt auf manchen Seiten, die setup.js laden.
             const headerVersion = document.getElementById('version');
             if (headerVersion) {
-                headerVersion.textContent = 'v' + data.version;
+                headerVersion.textContent = data.version;
             }
         }
         if (data.firmwareVersion) {
@@ -701,7 +706,7 @@ function loadSystemInfo() {
         // Sonst bliebe „Lädt…“ stehen, wenn das Gerät nicht antwortet.
         const headerVersion = document.getElementById('version');
         if (headerVersion) {
-            headerVersion.textContent = '-';
+            headerVersion.textContent = '';
         }
     });
 }
@@ -766,3 +771,313 @@ if (document.readyState === 'loading') {
 
 // Auch bei schon offener Seite dem Hash folgen (zweiter Klick aufs Banner).
 window.addEventListener('hashchange', applyTabFromHash);
+
+// ===== Update =====
+
+function checkUpdateReady() {
+    var hasUi = document.getElementById('ui-file').files.length > 0;
+    var hasFw = document.getElementById('fw-file').files.length > 0;
+    document.getElementById('update-btn').disabled = !(hasUi && hasFw);
+}
+
+function startFullUpdate() {
+    if (!confirm('Update starten? Zuerst UI, dann Firmware. Gerät startet danach neu.')) return;
+
+    var uiFile = document.getElementById('ui-file').files[0];
+    var fwFile = document.getElementById('fw-file').files[0];
+    var btn = document.getElementById('update-btn');
+    var progress = document.getElementById('update-progress');
+    var step = document.getElementById('update-step');
+    var bar = document.getElementById('update-bar');
+    var status = document.getElementById('update-status');
+
+    btn.disabled = true;
+    progress.style.display = 'block';
+
+    // Schritt 1/2: UI Upload
+    step.textContent = 'Schritt 1 von 2: Oberfläche …';
+    status.className = 'help';
+    status.textContent = 'Lade Oberfläche hoch …';
+    bar.style.width = '0%'; bar.textContent = '0%';
+
+    doUpload('/ui-upload', uiFile, 'ui-file', bar, function(ok, msg) {
+        if (!ok) {
+            step.textContent = 'Fehler bei Schritt 1/2';
+            status.textContent = 'UI-Upload fehlgeschlagen: ' + msg;
+            status.className = 'help err-text';
+            btn.disabled = false;
+            return;
+        }
+
+        // Schritt 2/2: Firmware Flash
+        step.textContent = 'Schritt 2 von 2: Firmware …';
+        status.textContent = 'Schreibe Firmware. Die Lampe startet danach von selbst neu.';
+        bar.style.width = '0%'; bar.textContent = '0%';
+
+        doUpload('/update', fwFile, 'update', bar, function(fwOk, fwMsg) {
+            if (fwOk) {
+                step.textContent = 'Update abgeschlossen.';
+                bar.style.width = '100%'; bar.textContent = '100%';
+                status.textContent = 'Firmware geflasht. Seite lädt in 15 Sekunden neu …';
+                status.className = 'help';
+                setTimeout(function() { window.location.reload(); }, 15000);
+            } else {
+                step.textContent = 'Fehler bei Schritt 2/2';
+                status.textContent = 'Firmware-Flash fehlgeschlagen: ' + fwMsg;
+                status.className = 'help err-text';
+                btn.disabled = false;
+            }
+        });
+    });
+}
+
+function doUpload(url, file, fieldName, barEl, callback) {
+    var xhr = new XMLHttpRequest();
+    var fd = new FormData();
+    fd.append(fieldName, file, file.name);
+
+    // Nur Erfolg, wenn der Upload vor dem Abbruch 100 % erreicht hatte
+    var uploadReached100 = false;
+    xhr.upload.addEventListener('progress', function(e) {
+        if (e.lengthComputable) {
+            var pct = Math.round((e.loaded / e.total) * 100);
+            barEl.style.width = pct + '%';
+            barEl.textContent = pct + '%';
+            if (pct >= 100) { uploadReached100 = true; }
+        }
+    });
+    xhr.addEventListener('load', function() {
+        callback(xhr.status === 200, xhr.responseText);
+    });
+    xhr.addEventListener('error', function() {
+        // Abbruch durch Neustart heißt Erfolg, aber nur nach vollständigem Upload
+        if (url === '/update' && uploadReached100) { callback(true, 'OK'); }
+        else { callback(false, 'Verbindung fehlgeschlagen' + (url === '/update' && !uploadReached100 ? ' (Upload nicht vollständig)' : '')); }
+    });
+    xhr.addEventListener('timeout', function() {
+        if (url === '/update' && uploadReached100) { callback(true, 'OK'); }
+        else { callback(false, 'Timeout' + (url === '/update' && !uploadReached100 ? ' (Upload nicht vollständig)' : '')); }
+    });
+    xhr.timeout = 300000;
+    xhr.open('POST', url);
+    xhr.send(fd);
+}
+
+// Reserve für Firmware ohne /api/update/status
+fetch('/api/firmware-version').then(function(r){return r.json();}).then(function(d){
+    var el = document.getElementById('online-current-version');
+    if (el && el.textContent === '–' && d.version) el.textContent = String(d.version).split(' ')[0];
+}).catch(function(){});
+
+// ===== Online-Update =====
+
+function showUpdateResult(text, kind) {
+    var box = document.getElementById('update-check-result');
+    if (!box) return;
+    box.textContent = text;
+    box.className = 'alert alert-' + (kind || 'info');
+    box.style.display = 'block';
+}
+
+// Zeichnet den Update-Bereich aus dem Status des Geraets
+function applyUpdateStatus(d) {
+    var cur = document.getElementById('online-current-version');
+    if (cur) cur.textContent = d.current || '?.?';
+
+    var toggle = document.getElementById('update-check-enabled');
+    if (toggle) toggle.checked = !!d.check_enabled;
+
+    // Zeigt, ob die stündliche Suche tatsächlich läuft
+    var lastEl = document.getElementById('update-last-check');
+    if (lastEl) {
+        if (typeof d.last_check_ago_s === 'number') {
+            var s = d.last_check_ago_s;
+            var text;
+            if (s < 90) {
+                text = 'gerade eben';
+            } else if (s < 5400) {
+                text = 'vor ' + Math.round(s / 60) + ' Minuten';
+            } else {
+                text = 'vor ' + Math.round(s / 3600) + ' Stunden';
+            }
+            lastEl.textContent = 'Zuletzt gesucht ' + text + '.';
+        } else {
+            lastEl.textContent = 'Seit dem Neustart noch nicht gesucht.';
+        }
+    }
+
+    var installBtn = document.getElementById('install-update-btn');
+    var notesLink = document.getElementById('release-notes-link');
+
+    if (d.update_available) {
+        showUpdateResult('Version ' + d.latest + ' steht bereit.', 'success');
+        if (installBtn) installBtn.style.display = '';
+        // Notes liegen nicht auf dem Gerät, der Link führt zum Release
+        if (notesLink && d.release_url) {
+            notesLink.href = d.release_url;
+            notesLink.style.display = '';
+        }
+    } else {
+        if (installBtn) installBtn.style.display = 'none';
+        if (notesLink) notesLink.style.display = 'none';
+    }
+
+    if (d.last_error) {
+        showUpdateResult('Letzter Fehler: ' + d.last_error, 'warning');
+    }
+}
+
+function loadUpdateStatus() {
+    fetch('/api/update/status').then(function(r){return r.json();}).then(applyUpdateStatus)
+    .catch(function(){ /* Geraet antwortet nicht — Abschnitt bleibt leer */ });
+}
+
+function checkForUpdateNow() {
+    var btn = document.getElementById('check-update-btn');
+    if (btn) { btn.disabled = true; }
+    showUpdateResult('Frage beim Backend nach…', 'info');
+
+    fetch('/api/update/check', { method: 'POST' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+        if (btn) btn.disabled = false;
+        if (d.status !== 'success') {
+            showUpdateResult(d.message || 'Prüfung fehlgeschlagen', 'warning');
+            return;
+        }
+        if (d.update_available) {
+            loadUpdateStatus();
+        } else {
+            showUpdateResult('Die installierte Version ist die neueste.', 'info');
+        }
+    })
+    .catch(function(){
+        if (btn) btn.disabled = false;
+        showUpdateResult('Gerät nicht erreichbar', 'warning');
+    });
+}
+
+var onlineUpdateTicker = null;
+
+function setOnlineProgress(percent, step, detail) {
+    var bar = document.getElementById('online-update-bar');
+    if (bar) {
+        var p = Math.max(0, Math.min(100, Math.round(percent)));
+        bar.style.width = p + '%';
+        bar.textContent = p + '%';
+    }
+    if (step) {
+        var s = document.getElementById('online-update-step');
+        if (s) s.textContent = step;
+    }
+    if (detail) {
+        var dEl = document.getElementById('online-update-detail');
+        if (dEl) dEl.textContent = detail;
+    }
+}
+
+function stopOnlineTicker() {
+    if (onlineUpdateTicker) {
+        clearInterval(onlineUpdateTicker);
+        onlineUpdateTicker = null;
+    }
+}
+
+function installOnlineUpdate() {
+    if (!confirm('Update jetzt installieren? Das Gerät startet danach neu.')) return;
+
+    document.getElementById('online-update-actions').style.display = 'none';
+    document.getElementById('online-update-progress').style.display = 'block';
+    showUpdateResult('Update läuft — bitte nicht unterbrechen.', 'info');
+
+    // Geschätzt (~60 s für 1,3 MB), weil das Gerät beim Flashen keine Statusanfragen beantwortet
+    var started = Date.now();
+    var DOWNLOAD_S = 55;   // Laden + Schreiben
+    var FLASH_S = 12;      // Abschluss und Neustart
+
+    setOnlineProgress(2, 'Verbinde mit dem Backend…',
+                      'Bitte nicht unterbrechen und das Gerät nicht vom Strom trennen.');
+
+    stopOnlineTicker();
+    onlineUpdateTicker = setInterval(function() {
+        var elapsed = (Date.now() - started) / 1000;
+        if (elapsed < DOWNLOAD_S) {
+            // 2 % bis 85 % ueber die Download-Phase
+            setOnlineProgress(2 + (elapsed / DOWNLOAD_S) * 83,
+                              'Lade und schreibe Firmware…');
+        } else if (elapsed < DOWNLOAD_S + FLASH_S) {
+            setOnlineProgress(85 + ((elapsed - DOWNLOAD_S) / FLASH_S) * 13,
+                              'Schließe Update ab…');
+        } else {
+            // Bei 98 % stehenbleiben, bis das Gerät bestätigt
+            setOnlineProgress(98, 'Fast fertig…');
+        }
+    }, 500);
+
+    // Großzügig: Download und Flash dauern länger als ein normaler Request
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, 180000);
+
+    fetch('/api/update/install', { method: 'POST', signal: ctrl.signal })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+        clearTimeout(timer);
+        stopOnlineTicker();
+        if (d.status === 'success') {
+            setOnlineProgress(100, 'Fertig — das Gerät startet neu.',
+                              'Die Seite lädt sich in etwa 20 Sekunden von selbst neu.');
+            showUpdateResult(d.message || 'Update installiert', 'success');
+            startRebootCountdown();
+        } else {
+            document.getElementById('online-update-progress').style.display = 'none';
+            document.getElementById('online-update-actions').style.display = '';
+            showUpdateResult(d.message || 'Update fehlgeschlagen', 'warning');
+        }
+    })
+    .catch(function(){
+        clearTimeout(timer);
+        stopOnlineTicker();
+        // Abbruch kann ein Neustart sein, daher keine Fehlermeldung
+        setOnlineProgress(100, 'Verbindung abgebrochen.',
+                          'Falls das Gerät gerade neu startet, ist das normal.');
+        startRebootCountdown();
+    });
+}
+
+// Sichtbarer Countdown statt 20 Sekunden Stillstand
+function startRebootCountdown() {
+    var left = 20;
+    var detail = document.getElementById('online-update-detail');
+    var iv = setInterval(function() {
+        left--;
+        if (detail) {
+            detail.textContent = left > 0
+                ? 'Gerät startet neu — Seite lädt in ' + left + ' Sekunden…'
+                : 'Lade neu…';
+        }
+        if (left <= 0) {
+            clearInterval(iv);
+            window.location.href = '/';
+        }
+    }, 1000);
+}
+
+function saveUpdateSettings() {
+    var enabled = document.getElementById('update-check-enabled').checked;
+    fetch('/api/update/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ check_enabled: enabled })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(){
+        showUpdateResult(enabled
+            ? 'Automatische Suche aktiviert.'
+            : 'Automatische Suche deaktiviert.', 'info');
+    })
+    .catch(function(){
+        showUpdateResult('Einstellung konnte nicht gespeichert werden', 'warning');
+    });
+}
+
+loadUpdateStatus();

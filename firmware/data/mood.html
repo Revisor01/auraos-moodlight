@@ -1,443 +1,118 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="Moodlight Weltlage Dashboard - Analysiere und visualisiere die Stimmung der Weltlage">
-    <title>Moodlight Weltlage Dashboard</title>
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="stylesheet" href="/css/mood.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"
-            integrity="sha384-9MhbyIRcBVQiiC7FSd7T38oJNj2Zh+EfxS7/vjhBi4OOT78NlHSnzM31EZRWR1LZ"
-            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <style>
-    .headline-item { display:flex; align-items:baseline; gap:8px; padding:6px 0; border-bottom:1px solid var(--border); }
-    .headline-score { font-weight:700; min-width:42px; font-size:0.85em; }
-    .headline-text  { flex:1; font-size:0.9em; }
-    .headline-feed  { font-size:0.75em; color:var(--text-muted); white-space:nowrap; margin-left:6px; }
-
-    /* Perzentil-Kontext */
-    .scale-section { background:var(--card-gradient); border-radius:var(--radius-lg); padding:1.5rem; margin-bottom:1.5rem; box-shadow:var(--card-shadow); border:1px solid var(--border); }
-    .scale-section h2 { font-size:1rem; margin:0 0 0.25rem; color:var(--text); display:flex; align-items:center; gap:0.5rem; }
-    .scale-subtitle { font-size:0.82rem; color:var(--text-muted); margin-bottom:1.25rem; line-height:1.5; }
-    .percentile-row { display:flex; align-items:center; gap:1rem; margin-bottom:1rem; flex-wrap:wrap; }
-    .percentile-badge { background:var(--primary); color:white; border-radius:6px; padding:0.4rem 1rem; font-size:1.1rem; font-weight:700; font-family:var(--font-mono); }
-    .percentile-desc { font-size:0.85rem; color:var(--text-muted); flex:1; }
-    .hist-bar-wrap { position:relative; height:28px; margin:0.75rem 0 0.5rem; }
-    .hist-bar-track { position:absolute; top:7px; left:0; right:0; height:14px; background:var(--border); border-radius:7px; }
-    .hist-bar-range { position:absolute; top:7px; height:14px; background:linear-gradient(to right, #e74c3c, #e67e22, #3498db, #6c3dbf, #8e44ad); border-radius:7px; }
-    .hist-bar-needle { position:absolute; top:2px; width:4px; height:24px; background:var(--text); border-radius:2px; transform:translateX(-50%); box-shadow:0 1px 4px rgba(0,0,0,0.35); }
-    .threshold-tick { position:absolute; top:0; width:2px; height:28px; background:var(--border); transform:translateX(-50%); }
-    .threshold-label { position:absolute; top:30px; font-size:0.65rem; color:var(--text-muted); transform:translateX(-50%); white-space:nowrap; }
-    .hist-values { display:flex; justify-content:space-between; font-size:0.78rem; color:var(--text-muted); margin-top:2.25rem; margin-bottom:0.5rem; }
-    .hist-values span strong { display:block; font-size:0.95rem; color:var(--text); font-family:var(--font-mono); }
-    .hist-count { font-size:0.78rem; color:var(--text-muted); margin-top:0.25rem; }
-    .fallback-hint { background:rgba(255, 193, 7, 0.15); border:1px solid var(--warning); border-radius:6px; padding:0.75rem 1rem; font-size:0.82rem; margin-top:0.75rem; display:none; }
-    .led-explain { display:flex; align-items:center; gap:0.75rem; margin-top:1rem; padding:0.75rem 1rem; background:var(--bg); border-radius:8px; }
-    .led-color-dot { width:18px; height:18px; border-radius:50%; flex-shrink:0; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
-    .led-explain-text { font-size:0.82rem; color:var(--text); line-height:1.45; }
-    .led-explain-text strong { color:var(--primary); }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AuraOS Moodlight: Verlauf und Einordnung der Weltlage">
+<title>Statistik – AuraOS Moodlight</title>
+<script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
+<link rel="stylesheet" href="/css/style.css?v=10">
+<link rel="stylesheet" href="/css/mood.css?v=10">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"
+        integrity="sha384-9MhbyIRcBVQiiC7FSd7T38oJNj2Zh+EfxS7/vjhBi4OOT78NlHSnzM31EZRWR1LZ"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 </head>
 <body>
-    <script>if(localStorage.getItem('darkMode')==='true')document.body.classList.add('dark');</script>
-    <div class="header">
-        <div class="title">Moodlight Statistik<span class="version" id="version">Lädt...</span></div>
-        <div class="header-controls">
-            <a href="/" class="btn btn-sm" aria-label="Zurück zur Hauptseite">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i> Zurück
-            </a>
-            <button id="theme-btn" class="btn btn-sm" onclick="toggleDarkMode()" aria-label="Zwischen Hell- und Dunkelmodus wechseln">☼</button>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><span class="dot" aria-hidden="true"></span>AuraOS Moodlight <span class="ver" id="version"></span></a>
+    <nav class="nav" aria-label="Seiten">
+      <a href="/">Übersicht</a>
+      <a href="/mood" aria-current="page">Statistik</a>
+      <a href="/setup">Einstellungen</a>
+      <button id="theme-btn" type="button" onclick="toggleDarkMode()">Dunkel</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="verlauf-h">
+      <div class="chart-head">
+        <div>
+          <h1 class="h2" id="verlauf-h">Verlauf</h1>
+          <p class="small" id="trend-indicator" aria-live="polite"></p>
         </div>
-    </div>
-
-
-    <div class="dashboard-container">
-        <div class="dashboard-item full-width">
-            <div class="chart-header">
-                <div class="chart-header-info">
-                    <h2>Stimmungsverlauf <span class="badge" id="range-badge">Gesamter Zeitraum</span></h2>
-                    <div class="chart-subtitle" id="trend-indicator" aria-live="polite"></div>
-                </div>
-                <ul class="nav-tabs" id="main-chart-tabs" role="tablist">
-                    <li id="all-tab-link" class="active" data-tab="all" data-hours="720" role="tab" aria-selected="true" aria-controls="all-tab">Gesamter Zeitraum</li>
-                    <li id="week-tab-link" data-tab="week" data-hours="168" role="tab" aria-selected="false" aria-controls="week-tab">Letzte Woche</li>
-                    <li id="day-tab-link" data-tab="day" data-hours="24" role="tab" aria-selected="false" aria-controls="day-tab">Letzter Tag</li>
-                </ul>
-            </div>
-
-
-            <div class="tab-content active" id="all-tab" role="tabpanel" aria-labelledby="all-tab-link">
-                <div class="chart-container">
-                    <canvas id="all-chart" aria-label="Stimmungsverlauf über gesamten Zeitraum" role="img"></canvas>
-                </div>
-            </div>
-            <div class="tab-content" id="week-tab" role="tabpanel" aria-labelledby="week-tab-link">
-                <div class="chart-container">
-                    <canvas id="week-chart" aria-label="Stimmungsverlauf der letzten Woche" role="img"></canvas>
-                </div>
-            </div>
-            <div class="tab-content" id="day-tab" role="tabpanel" aria-labelledby="day-tab-link">
-                <div class="chart-container">
-                    <canvas id="day-chart" aria-label="Stimmungsverlauf der letzten 24 Stunden" role="img"></canvas>
-                </div>
-            </div>
+        <div class="seg" id="main-chart-tabs" role="tablist" aria-label="Zeitraum">
+          <button type="button" id="all-tab-link" class="active" data-tab="all" data-hours="720" role="tab" aria-selected="true" aria-controls="all-tab">30 Tage</button>
+          <button type="button" id="week-tab-link" data-tab="week" data-hours="168" role="tab" aria-selected="false" aria-controls="week-tab">7 Tage</button>
+          <button type="button" id="day-tab-link" data-tab="day" data-hours="24" role="tab" aria-selected="false" aria-controls="day-tab">24 Stunden</button>
         </div>
-    </div>
+      </div>
+      <p class="small" id="loading-message" aria-live="polite">Verlauf wird geladen …</p>
+      <div class="tab-content active" id="all-tab" role="tabpanel" aria-labelledby="all-tab-link">
+        <div class="chart-container chart-main"><canvas id="all-chart" role="img" aria-label="Verlauf der letzten 30 Tage"></canvas></div>
+      </div>
+      <div class="tab-content" id="week-tab" role="tabpanel" aria-labelledby="week-tab-link">
+        <div class="chart-container chart-main"><canvas id="week-chart" role="img" aria-label="Tagesdurchschnitte der letzten 7 Tage"></canvas></div>
+      </div>
+      <div class="tab-content" id="day-tab" role="tabpanel" aria-labelledby="day-tab-link">
+        <div class="chart-container chart-main"><canvas id="day-chart" role="img" aria-label="Verlauf der letzten 24 Stunden"></canvas></div>
+      </div>
+      <dl class="figures">
+        <div><dt>Durchschnitt</dt><dd id="avg-value">–</dd></div>
+        <div><dt>Minimum</dt><dd id="min-value">–</dd></div>
+        <div><dt>Maximum</dt><dd id="max-value">–</dd></div>
+        <div><dt>Messungen</dt><dd id="count-value">–</dd></div>
+      </dl>
+    </section>
 
+    <section class="panel" id="percentile-section" style="display:none" aria-labelledby="scale-h">
+      <div class="row" style="align-items:baseline; justify-content:flex-start; min-height:0">
+        <h2 class="h2" id="scale-h">Aktueller Wert</h2>
+        <span class="h2 mid" id="mood-value"></span>
+      </div>
+      <p class="lead" id="pct-desc"></p>
+      <div class="scale" id="pct-scale" aria-hidden="true"></div>
+      <div class="scale-vals">
+        <span><b id="pct-min">–</b>Minimum</span>
+        <span><b id="pct-median">–</b>Median</span>
+        <span><b id="pct-max">–</b>Maximum</span>
+      </div>
+      <ul class="legend" id="pct-steps" aria-label="Farbzuordnung der Lampe"></ul>
+      <p class="small section" id="pct-count"></p>
+      <p class="small warn-text" id="pct-fallback" style="display:none">Noch wenige Werte: Die Lampe nutzt vorläufige Schwellen, bis drei Analysen vorliegen.</p>
+    </section>
 
-    <!-- Perzentil-Kontext (prominent platziert) -->
-    <div class="scale-section" id="scaleSection" style="display:none;">
-        <h2><i class="fas fa-chart-line" aria-hidden="true"></i> Einordnung des Scores</h2>
-        <p class="scale-subtitle" id="scaleExplain">
-            Die LED-Farbe basiert nicht auf dem absoluten Score, sondern auf dem <strong>Vergleich mit den letzten 7 Tagen</strong>.
-            Ein negativer Score kann trotzdem eine „bessere" Farbe zeigen, wenn die Woche insgesamt noch negativer war.
-        </p>
-
-        <!-- Perzentil-Badge -->
-        <div class="percentile-row">
-            <div class="percentile-badge" id="percentileVal">—</div>
-            <div class="percentile-desc" id="percentileDesc">Wird geladen…</div>
+    <section class="panel" aria-label="Durchschnitt nach Tageszeit und Wochentag">
+      <div class="grid quiet">
+        <div>
+          <h2 class="h3">Nach Tageszeit</h2>
+          <div class="chart-container"><canvas id="hourly-chart" role="img" aria-label="Durchschnitt nach Stunde"></canvas></div>
         </div>
-
-        <!-- Historischer Bereich-Balken -->
-        <div class="hist-bar-wrap" id="histBarWrap">
-            <div class="hist-bar-track"></div>
-            <div class="hist-bar-range" id="histBarRange"></div>
-            <div class="hist-bar-needle" id="histNeedle"></div>
+        <div>
+          <h2 class="h3">Nach Wochentag</h2>
+          <div class="chart-container"><canvas id="weekday-chart" role="img" aria-label="Durchschnitt nach Wochentag"></canvas></div>
         </div>
+      </div>
+      <ul class="chart-legend" id="hourly-legend" aria-label="Legende"></ul>
+    </section>
 
-        <!-- Min / Median / Max -->
-        <div class="hist-values">
-            <span><strong id="histMin">—</strong>Min (7 Tage)</span>
-            <span style="text-align:center"><strong id="histMedian">—</strong>Median</span>
-            <span style="text-align:right"><strong id="histMax">—</strong>Max (7 Tage)</span>
+    <section class="panel" aria-label="Verteilung und Tagesdurchschnitte">
+      <div class="grid quiet">
+        <div>
+          <h2 class="h3">Verteilung der Werte</h2>
+          <div class="chart-container"><canvas id="distribution-chart" role="img" aria-label="Verteilung der Werte"></canvas></div>
         </div>
-
-        <!-- Datenpunkt-Zähler -->
-        <p class="hist-count" id="histCount">— Datenpunkte in den letzten 7 Tagen</p>
-
-        <!-- LED-Farb-Erklärung -->
-        <div class="led-explain" id="ledExplain">
-            <div class="led-color-dot" id="ledDot"></div>
-            <div class="led-explain-text" id="ledText">Wird berechnet…</div>
+        <div>
+          <h2 class="h3">Tagesdurchschnitt und Trend</h2>
+          <div class="chart-container"><canvas id="trend-chart" role="img" aria-label="Tagesdurchschnitte mit Trendlinie"></canvas></div>
         </div>
+      </div>
+    </section>
 
-        <!-- Fallback-Hinweis -->
-        <div class="fallback-hint" id="fallbackHint">
-            Wenige Datenpunkte — Backend nutzt Fallback-Schwellwerte. Anzeige wird genauer nach 3+ Analysen.
-        </div>
-    </div>
+    <section class="panel" aria-labelledby="sum-h">
+      <h2 class="h2" id="sum-h">Zusammenfassung</h2>
+      <p class="text" id="summary-text" aria-live="polite">Wird berechnet, sobald der Verlauf geladen ist.</p>
+      <p class="small" style="margin-top:12px">Werte reichen von −1 (sehr negativ) über 0 (neutral) bis +1 (sehr positiv). Bewertet werden Schlagzeilen aus Nachrichtenfeeds per KI-Sentiment-Analyse.</p>
+    </section>
 
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-icon"><i class="fas fa-balance-scale" aria-hidden="true"></i></div>
-            <div class="stat-label">Durchschnitt</div>
-            <div class="stat-value" id="avg-value" aria-live="polite">--</div>
-            <div class="trend-indicator" id="avg-trend" aria-live="polite"></div>
-        </div>
-        <div class="stat-card negative">
-            <div class="stat-icon"><i class="fas fa-arrow-down" aria-hidden="true"></i></div>
-            <div class="stat-label">Minimum</div>
-            <div class="stat-value negative" id="min-value" aria-live="polite">--</div>
-            <div class="trend-indicator" id="min-trend" aria-live="polite"></div>
-        </div>
-        <div class="stat-card positive">
-            <div class="stat-icon"><i class="fas fa-arrow-up" aria-hidden="true"></i></div>
-            <div class="stat-label">Maximum</div>
-            <div class="stat-value positive" id="max-value" aria-live="polite">--</div>
-            <div class="trend-indicator" id="max-trend" aria-live="polite"></div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon"><i class="fas fa-chart-pie" aria-hidden="true"></i></div>
-            <div class="stat-label">Messungen</div>
-            <div class="stat-value neutral" id="count-value" aria-live="polite">--</div>
-        </div>
-    </div>
-
-    <div class="dashboard-container">
-        <div class="dashboard-item">
-            <div class="chart-header">
-                <h2>Stündliche Analyse</h2>
-                <div class="chart-subtitle">Durchschnittswerte nach Tageszeit</div>
-            </div>
-            <div class="chart-container">
-                <canvas id="hourly-chart" aria-label="Stimmungswerte nach Stunden" role="img"></canvas>
-            </div>
-            <div class="chart-legend" id="hourly-legend" aria-label="Legende für stündliche Analyse"></div>
-        </div>
-        <div class="dashboard-item">
-            <div class="chart-header">
-                <h2>Wochentag-Analyse</h2>
-                <div class="chart-subtitle">Durchschnittliche Stimmung nach Wochentag</div>
-            </div>
-            <div class="chart-container">
-                <canvas id="weekday-chart" aria-label="Stimmungswerte nach Wochentagen" role="img"></canvas>
-            </div>
-            <div class="chart-legend" id="weekday-legend" aria-label="Legende für Wochentag-Analyse"></div>
-        </div>
-    </div>
-
-    <div class="dashboard-container">
-        <div class="dashboard-item half-width">
-            <div class="chart-header">
-                <h2>Stimmungsverteilung</h2>
-                <div class="chart-subtitle">Histogramm der Stimmungswerte</div>
-            </div>
-            <div class="chart-container">
-                <canvas id="distribution-chart" aria-label="Verteilung der Stimmungswerte" role="img"></canvas>
-            </div>
-        </div>
-        <div class="dashboard-item half-width">
-            <div class="chart-header">
-                <h2>Trendanalyse</h2>
-                <div class="chart-subtitle">Langfristige Entwicklung der Stimmung</div>
-            </div>
-            <div class="chart-container">
-                <canvas id="trend-chart" aria-label="Langfristiger Trend der Stimmungswerte" role="img"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <div class="info-card">
-        <div class="info-card-icon">
-            <i class="fa-solid fa-earth-europe" aria-hidden="true"></i>
-        </div>
-        <div class="info-card-content">
-            <div class="info-card-title">Zusammenfassung der Weltlage</div>
-            <div class="info-card-text" id="summary-text" aria-live="polite">
-                Daten werden geladen...
-            </div>
-        </div>
-    </div>
-
-    <div class="info-card">
-        <div class="info-card-icon">
-            <i class="fas fa-info-circle" aria-hidden="true"></i>
-        </div>
-        <div class="info-card-content">
-            <div class="info-card-title">Über die Stimmungswerte</div>
-            <div class="info-card-text">
-                Die Werte reichen von -1.0 (extrem negative Stimmung) bis +1.0 (extrem positive Stimmung), wobei 0 neutral ist.
-                Die Analyse basiert auf KI-gestützter Sentiment-Analyse globaler Nachrichtenüberschriften.
-            </div>
-        </div>
-    </div>
-
-
-
-    <!-- Headlines-Transparenz -->
-    <div class="info-card" id="headlines-section">
-        <div class="info-card-icon">
-            <i class="fas fa-newspaper" aria-hidden="true"></i>
-        </div>
-        <div class="info-card-content">
-            <div class="info-card-title">Analysierte Schlagzeilen</div>
-            <div id="headlines-list">
-                <span style="opacity: 0.6;">Lade Schlagzeilen...</span>
-            </div>
-        </div>
-    </div>
-
-    <p class="data-source" id="loading-message" aria-live="polite">Lade Daten...</p>
-
-    <script src="/js/script.js" defer></script>
-    <script src="/js/mood.js" defer></script>
-    <script>
-(function() {
-    var CURRENT_URL = 'https://analyse.godsapp.de/api/moodlight/current';
-    var HEADLINES_URL = 'https://analyse.godsapp.de/api/moodlight/headlines?limit=20';
-
-    // Fallback-Farben, falls /api/settings/colors nicht erreichbar ist
-    var LED_COLORS = [
-        {r:255,g:0,b:0,     name:'Rot',     label:'sehr negativ'},
-        {r:255,g:165,b:0,   name:'Orange',   label:'negativ'},
-        {r:0,g:105,b:210,   name:'Blau',     label:'neutral'},
-        {r:84,g:93,b:240,   name:'Indigo',   label:'positiv'},
-        {r:142,g:68,b:173,  name:'Violett',  label:'sehr positiv'}
-    ];
-    var LED_LABELS = ['sehr negativ', 'negativ', 'neutral', 'positiv', 'sehr positiv'];
-    var LED_NAMES = ['Rot', 'Orange', 'Blau', 'Indigo', 'Violett'];
-
-    function hexToRgb(hex) {
-        hex = (hex || '').replace('#', '');
-        if (hex.length !== 6) return null;
-        var num = parseInt(hex, 16);
-        if (isNaN(num)) return null;
-        return { r: (num >> 16) & 0xFF, g: (num >> 8) & 0xFF, b: num & 0xFF };
-    }
-
-    // Konfigurierte Farben vom Gerät, sonst bleibt LED_COLORS
-    function loadLedColors() {
-        return fetch('/api/settings/colors')
-            .then(function(r) { return r.ok ? r.json() : null; })
-            .then(function(data) {
-                if (!data || !Array.isArray(data.colors) || data.colors.length !== 5) return;
-                var updated = data.colors.map(function(hex, i) {
-                    var rgb = hexToRgb(hex);
-                    if (!rgb) return LED_COLORS[i];
-                    return { r: rgb.r, g: rgb.g, b: rgb.b, name: LED_NAMES[i], label: LED_LABELS[i] };
-                });
-                LED_COLORS = updated;
-            })
-            .catch(function() {
-                // Gerät nicht erreichbar — Fallback-Farben bleiben aktiv
-            });
-    }
-
-    function scoreToPercent(score) {
-        return ((parseFloat(score) + 1) / 2 * 100).toFixed(1) + '%';
-    }
-
-    function loadPercentileContext() {
-        fetch(CURRENT_URL)
-            .then(function(r) { return r.ok ? r.json() : null; })
-            .then(function(data) {
-                if (!data || data.status !== 'success') return;
-                var section = document.getElementById('scaleSection');
-                section.style.display = '';
-
-                var score = parseFloat(data.sentiment);
-                var pct = Math.round((data.percentile || 0) * 100);
-                var hist = data.historical || {};
-                var thresh = data.thresholds || {};
-                var ledIdx = data.led_index != null ? data.led_index : 2;
-
-                document.getElementById('percentileVal').textContent = pct + '. Pzt.';
-                document.getElementById('percentileDesc').textContent =
-                    'Der aktuelle Score (' + score.toFixed(2) + ') liegt über ' + pct + ' % der Werte der letzten 7 Tage.';
-
-                var histMin = parseFloat(hist.min || -1);
-                var histMax = parseFloat(hist.max || 1);
-                var histMed = parseFloat(hist.median || 0);
-                var histSpan = histMax - histMin;
-
-                document.getElementById('histMin').textContent = histMin.toFixed(3);
-                document.getElementById('histMedian').textContent = histMed.toFixed(3);
-                document.getElementById('histMax').textContent = histMax.toFixed(3);
-                document.getElementById('histCount').textContent =
-                    (hist.count || '—') + ' Datenpunkte in den letzten 7 Tagen';
-
-                if (histSpan > 0.001) {
-                    var leftPct = ((histMin + 1) / 2 * 100).toFixed(1) + '%';
-                    var widthPct = (histSpan / 2 * 100).toFixed(1) + '%';
-                    var rangeEl = document.getElementById('histBarRange');
-                    rangeEl.style.left = leftPct;
-                    rangeEl.style.width = widthPct;
-
-                    document.getElementById('histNeedle').style.left = scoreToPercent(score);
-
-                    var wrap = document.getElementById('histBarWrap');
-                    ['p20','p40','p60','p80'].forEach(function(key) {
-                        if (thresh[key] === undefined) return;
-                        var tPos = ((thresh[key] + 1) / 2 * 100).toFixed(1) + '%';
-                        var tick = document.createElement('div');
-                        tick.className = 'threshold-tick';
-                        tick.style.left = tPos;
-                        var lbl = document.createElement('div');
-                        lbl.className = 'threshold-label';
-                        lbl.style.left = tPos;
-                        lbl.textContent = key.toUpperCase() + ' ' + parseFloat(thresh[key]).toFixed(2);
-                        wrap.appendChild(tick);
-                        wrap.appendChild(lbl);
-                    });
-                }
-
-                document.getElementById('fallbackHint').style.display = thresh.fallback ? 'block' : 'none';
-
-                var led = LED_COLORS[ledIdx] || LED_COLORS[2];
-                var dot = document.getElementById('ledDot');
-                dot.style.background = 'rgb(' + led.r + ',' + led.g + ',' + led.b + ')';
-                document.getElementById('ledText').innerHTML =
-                    'Dein Moodlight zeigt <strong>' + led.name + '</strong> (LED-Index ' + ledIdx + ' = „' + led.label + '“). ' +
-                    'Das bedeutet: der aktuelle Score ist relativ zur letzten Woche im <strong>' + pct + '. Perzentil</strong> — ' +
-                    (pct >= 60 ? 'besser als die meisten Tage.' :
-                     pct >= 40 ? 'im Mittelfeld der Woche.' :
-                     'schlechter als die meisten Tage.');
-            })
-            .catch(function() {
-                // Backend nicht erreichbar — Sektion bleibt ausgeblendet
-            });
-    }
-
-    document.addEventListener('DOMContentLoaded', function() {
-        // Farben zuerst laden (oder Fallback behalten), danach Perzentil-Grafik rendern
-        loadLedColors().then(loadPercentileContext);
-    });
-
-    function scoreClass(score) {
-        if (score <= -0.4) return 'score-sehr-negativ';
-        if (score < 0)     return 'score-negativ';
-        if (score === 0)   return 'score-neutral';
-        if (score < 0.4)   return 'score-positiv';
-        return 'score-sehr-positiv';
-    }
-
-    function renderHeadlines(headlines) {
-        var container = document.getElementById('headlines-list');
-        container.innerHTML = '';
-        if (!headlines || headlines.length === 0) {
-            var empty = document.createElement('span');
-            empty.style.opacity = '0.6';
-            empty.textContent = 'Keine Schlagzeilen verfügbar.';
-            container.appendChild(empty);
-            return;
-        }
-        for (var i = 0; i < headlines.length; i++) {
-            var h = headlines[i];
-            var score = typeof h.sentiment_score === 'number' ? h.sentiment_score.toFixed(2) : '--';
-            var cls = typeof h.sentiment_score === 'number' ? scoreClass(h.sentiment_score) : 'score-neutral';
-            var feed = h.feed_name || h.source_name || '';
-
-            // textContent statt innerHTML: Headlines stammen aus fremden Feeds
-            var item = document.createElement('div');
-            item.className = 'headline-item';
-
-            var scoreSpan = document.createElement('span');
-            scoreSpan.className = cls + ' headline-score';
-            scoreSpan.textContent = score;
-            item.appendChild(scoreSpan);
-
-            var textSpan = document.createElement('span');
-            textSpan.className = 'headline-text';
-            textSpan.textContent = h.headline;
-            item.appendChild(textSpan);
-
-            if (feed) {
-                var feedSpan = document.createElement('span');
-                feedSpan.className = 'headline-feed';
-                feedSpan.textContent = feed;
-                item.appendChild(feedSpan);
-            }
-
-            container.appendChild(item);
-        }
-    }
-
-    function loadHeadlines() {
-        fetch(HEADLINES_URL)
-            .then(function(r) {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.json();
-            })
-            .then(function(data) {
-                if (data.status === 'success') {
-                    renderHeadlines(data.headlines);
-                } else {
-                    document.getElementById('headlines-list').innerHTML =
-                        '<span style="opacity:0.6;">Schlagzeilen konnten nicht geladen werden.</span>';
-                }
-            })
-            .catch(function() {
-                document.getElementById('headlines-list').innerHTML =
-                    '<span style="opacity:0.6;">Backend nicht erreichbar \u2014 Schlagzeilen nicht verf\u00fcgbar.</span>';
-            });
-    }
-
-    document.addEventListener('DOMContentLoaded', loadHeadlines);
-})();
-</script>
+    <section class="panel" id="headlines-section" aria-labelledby="hl-h">
+      <h2 class="h2" id="hl-h">Zuletzt bewertete Schlagzeilen</h2>
+      <div id="headlines-list" class="headlines"><p class="small">Schlagzeilen werden geladen …</p></div>
+    </section>
+  </main>
+</div>
+<script src="/js/script.js?v=10" defer></script>
+<script src="/js/mood.js?v=10" defer></script>
 </body>
 </html>

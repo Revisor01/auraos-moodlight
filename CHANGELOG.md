@@ -29,6 +29,12 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   (bestanden nur für v9.12 und v9.14)
 
 ### Geändert
+- Die Weboberfläche der Lampe ist neu gestaltet: ruhige Flächen in Hell und Dunkel,
+  die einzige Farbe ist die, die die Lampe gerade zeigt. Die Wochenskala besteht aus
+  fünf getrennten Farbstufen, die Statistik hat ein großes Verlaufsdiagramm.
+- Die Einrichtungsseite lädt keine Schriften und Icons mehr aus dem Internet und
+  funktioniert damit auch im Einrichtungs-WLAN der Lampe vollständig; Zoomen am
+  Handy ist wieder möglich.
 - Anmeldung, Dashboard und Feed-Verwaltung des Analyse-Backends sind neu gestaltet:
   ruhige Flächen in Hell und Dunkel, die aktuelle Lage als großer Wert mit
   Wochenskala, Bereiche direkt über die Navigation erreichbar.
