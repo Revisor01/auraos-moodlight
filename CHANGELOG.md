@@ -73,6 +73,8 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   trotzdem weiter aus; bisher war dann die ganze Schnittstelle nicht erreichbar.
 - Scheitert eine Analyse an einer vorübergehenden Störung, versucht der Server es
   nach fünf Minuten erneut statt erst zur nächsten regulären Aktualisierung.
+- Liefert die Bewertung eine Schlagzeile doppelt und eine andere gar nicht, wird
+  die Analyse verworfen, statt die fehlende Schlagzeile still als neutral zu zählen.
 - Erreicht die Lampe den Stimmungsdienst nicht, versucht sie es nach einer, zwei und dann alle fünf Minuten erneut statt erst nach einer halben Stunde.
 - Fällt der Stimmungsdienst aus, behält die Lampe ihre letzte Farbe, statt nach einer Stunde auf Neutral zu wechseln, als wäre die Lage neutral; den Ausfall zeigt das Status-Licht, und Home Assistant meldet die relative Stufe als unbekannt.
 - Ohne Farbstufe vom Stimmungsdienst ordnet die Lampe den Wert nach denselben Grenzen ein wie der Dienst; ein Wert zwischen 0,20 und 0,30 gilt jetzt als „positiv“, nicht als „sehr positiv“.
@@ -104,6 +106,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 
 ### Sonstiges
 - README, Vorlagen und Hinweise gibt es nur noch auf Deutsch.
+- Der Stimmungsdienst ist intern aufgeräumt; Verhalten und Antworten bleiben gleich.
 - Der Sentiment-Dienst läuft auf der aktuellen Python-Fassung; die Tests prüfen dieselbe.
 
 ## [9.25] – 2026-10-29

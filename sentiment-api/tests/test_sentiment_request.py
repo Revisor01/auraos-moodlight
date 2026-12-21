@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_headlines_cap import _install_flask_stub  # noqa: E402
+import laufzeit  # noqa: E402
 
 
 class _FakeMessages:
@@ -40,7 +41,7 @@ class TestSentimentRequest(unittest.TestCase):
 
     def _run(self, content, headlines):
         messages = _FakeMessages(content)
-        with patch.object(self.app_module, 'anthropic_client', SimpleNamespace(messages=messages)):
+        with patch.object(laufzeit, '_anthropic_client', SimpleNamespace(messages=messages)):
             result = self.app_module.analyze_sentiment_claude(headlines)
         return result, messages.kwargs
 
@@ -64,6 +65,16 @@ class TestSentimentRequest(unittest.TestCase):
     def test_unvollstaendige_antwort_wird_verworfen(self):
         result, _ = self._run([_text("1: -0.4")], ["Krise", "Durchbruch"])
         self.assertIsNone(result)
+
+    def test_doppelte_nummer_ersetzt_keine_fehlende(self):
+        result, _ = self._run([_text("1: -0.4\n1: 0.3")], ["Krise", "Durchbruch"])
+        self.assertIsNone(result)
+        self.assertEqual(self.app_module.analysefehler.letzter_grund(), "antwort_unvollstaendig")
+
+    def test_vollstaendige_antwort_in_beliebiger_reihenfolge(self):
+        result, _ = self._run([_text("2: 0.7\n1: -0.4")], ["Krise", "Durchbruch"])
+        self.assertEqual(result, [-0.4, 0.7])
+        self.assertIsNone(self.app_module.analysefehler.letzter_grund())
 
 
 if __name__ == '__main__':

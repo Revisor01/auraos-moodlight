@@ -17,6 +17,7 @@ sys.modules.setdefault('requests', MagicMock())
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_login_rate_limit import _install_flask_stub  # noqa: E402
+import laufzeit  # noqa: E402
 
 
 class TestNewsAuth(unittest.TestCase):
@@ -40,7 +41,7 @@ class TestNewsAuth(unittest.TestCase):
         # Ohne Anthropic-Client endet ein durchgelassener Aufruf mit 503, bevor etwas abgerufen wird.
         with patch.object(self.extensions, 'session', sitzung), \
                 patch.object(self.extensions, 'jsonify', MagicMock(return_value={})), \
-                patch.object(self.app_module, 'anthropic_client', None), \
+                patch.object(laufzeit, '_anthropic_client', None), \
                 patch.object(self.app_module, 'get_headlines_per_source') as headlines:
             ergebnis = self.app_module.get_news()
         return ergebnis, headlines

@@ -20,6 +20,7 @@ sys.modules.setdefault('requests', MagicMock())
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_login_rate_limit import _install_flask_stub  # noqa: E402
+import laufzeit  # noqa: E402
 
 import analysefehler  # noqa: E402
 
@@ -96,7 +97,7 @@ class TestAnalyzeSentimentClaudeGrund(unittest.TestCase):
     def _analyse(self, create):
         client = MagicMock()
         client.messages.create = create
-        with patch.object(self.app, 'anthropic_client', client), \
+        with patch.object(laufzeit, '_anthropic_client', client), \
                 patch.object(self.app, 'APIConnectionError', FakeConnectionError), \
                 patch.object(self.app, 'RateLimitError', FakeRateLimitError), \
                 patch.object(self.app, 'APIStatusError', FakeStatusError), \
@@ -141,7 +142,7 @@ class TestAnalyzeSentimentClaudeGrund(unittest.TestCase):
         self.assertIsNone(analysefehler.letzter_grund())
 
     def test_ohne_client_ist_auth(self):
-        with patch.object(self.app, 'anthropic_client', None):
+        with patch.object(laufzeit, '_anthropic_client', None):
             self.assertIsNone(self.app.analyze_sentiment_claude(["a"]))
         self.assertEqual(analysefehler.letzter_grund(), "auth")
 
@@ -219,7 +220,7 @@ class TestHealthZeigtLetztenFehler(unittest.TestCase):
         db.get_latest_sentiment.return_value = {"timestamp": datetime.now(timezone.utc)}
         with patch('database.get_database', return_value=db), \
                 patch('background_worker.get_background_worker', return_value=worker), \
-                patch.object(self.app, 'anthropic_client', MagicMock()), \
+                patch.object(laufzeit, '_anthropic_client', MagicMock()), \
                 patch.object(self.app, 'jsonify', MagicMock(side_effect=lambda body: body)):
             return self.app.health_check()
 
