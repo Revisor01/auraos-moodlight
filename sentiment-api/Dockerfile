@@ -15,7 +15,6 @@ ENV PYTHONUNBUFFERED=1
 
 EXPOSE 6237
 
-# Im Image, damit der Healthcheck auch ohne Eintrag in der Compose-Datei greift.
 # /api/live statt /api/health: eine veraltete Analyse nähme sonst die ganze API aus dem Routing.
 HEALTHCHECK --interval=60s --timeout=10s --start-period=60s --retries=3 \
   CMD curl -fsS -o /dev/null http://localhost:6237/api/live || exit 1
