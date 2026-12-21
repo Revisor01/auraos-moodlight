@@ -12,6 +12,9 @@ from shared_config import CACHE_KEY_CURRENT, CACHE_KEY_CURRENT_LEGACY
 
 logger = logging.getLogger(__name__)
 
+# Vorübergehende Fehler sollen nicht ein volles Intervall die Lampe veralten lassen.
+WIEDERHOLUNG_NACH_FEHLER_S = 300
+
 
 def _invalidate_moodlight_cache():
     """Invalidiert alle gecachten Moodlight-Endpunkte nach einem neuen Sentiment-Update."""
@@ -170,19 +173,28 @@ class SentimentUpdateWorker:
                     deadline = time.time() + self.interval_seconds
                 continue  # Deadline noch nicht erreicht (oder neu gesetzt) — weiter warten
 
+            grund = None
             try:
                 with self.app.app_context():
-                    self._perform_update()
+                    grund = self._perform_update()
             except Exception as e:
                 logger.error(f"Fehler im Background Worker: {e}", exc_info=True)
+                grund = analysefehler.SONSTIGES
 
             if not self.running:
                 return
 
-            logger.info(f"Nächstes Update in {self.interval_seconds} Sekunden...")
+            abstand = self._naechster_abstand(grund)
+            logger.info(f"Nächstes Update in {abstand} Sekunden...")
             # Vor der Deadline leeren; ein reconfigure() während des Updates steht schon in interval_seconds.
             self._wake_event.clear()
-            deadline = time.time() + self.interval_seconds
+            deadline = time.time() + abstand
+
+    def _naechster_abstand(self, grund) -> float:
+        """Sekunden bis zum nächsten Lauf: kurz nach vorübergehenden Fehlern, sonst das Intervall."""
+        if grund in analysefehler.VORUEBERGEHEND:
+            return min(WIEDERHOLUNG_NACH_FEHLER_S, self.interval_seconds)
+        return self.interval_seconds
 
     def _perform_update(self):
         """Führe Sentiment-Update durch; gibt bei Fehlschlag den Grund zurück, sonst None."""

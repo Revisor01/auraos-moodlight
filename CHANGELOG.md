@@ -71,6 +71,8 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 ### Behoben
 - Bleibt die Stimmungsanalyse stehen, liefert der Server Lampe und Firmware-Updates
   trotzdem weiter aus; bisher war dann die ganze Schnittstelle nicht erreichbar.
+- Scheitert eine Analyse an einer vorübergehenden Störung, versucht der Server es
+  nach fünf Minuten erneut statt erst zur nächsten regulären Aktualisierung.
 
 ### Sicherheit
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.
