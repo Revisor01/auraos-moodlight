@@ -12,6 +12,7 @@ from database import get_database, get_cache, compute_led_index
 from shared_config import get_sentiment_category as get_category_from_score
 from shared_config import CACHE_KEY_CURRENT, CACHE_KEY_CURRENT_LEGACY
 from background_worker import get_background_worker
+from client_ip import ermittle_client_ip
 import time
 import requests as http_requests
 import anthropic as anthropic_sdk
@@ -130,7 +131,7 @@ def register_moodlight_endpoints(app):
         device_id = request.headers.get('X-Device-ID', 'unknown')
         device_name = request.headers.get('X-Device-Name')
         firmware_version = request.headers.get('X-Firmware-Version')
-        ip_address = request.remote_addr
+        ip_address = ermittle_client_ip(request)
 
         try:
             cache = get_cache()

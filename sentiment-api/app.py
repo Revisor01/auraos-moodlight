@@ -8,7 +8,6 @@ import feedparser
 import requests
 import logging
 from collections import Counter
-import ipaddress
 import os
 import re
 import math
@@ -19,6 +18,7 @@ from anthropic import Anthropic, APIConnectionError, RateLimitError, APIStatusEr
 from shared_config import get_sentiment_category
 from moodlight_extensions import api_login_required
 from sicherheitsheader import registriere_sicherheitsheader
+from client_ip import ermittle_client_ip
 
 app = Flask(__name__)
 
@@ -579,14 +579,8 @@ _LOGIN_LOCKOUT_SECONDS = 60
 _LOGIN_MAX_TRACKED_IPS = 1000
 
 
-# Der vorgeschaltete Proxy überschreibt X-Real-IP; remote_addr ist für alle Clients dieselbe Proxy-Adresse.
 def _client_ip() -> str:
-    real = (request.headers.get('X-Real-IP') or '').strip()
-    try:
-        ipaddress.ip_address(real)
-        return real
-    except ValueError:
-        return request.remote_addr or 'unknown'
+    return ermittle_client_ip(request)
 
 
 def _login_rate_limit_check(ip: str):

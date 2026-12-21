@@ -68,6 +68,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 
 ### Behoben
 - Ungültige Zeiträume oder Mengen bei der Abfrage des Stimmungsverlaufs führen zu einer verständlichen Fehlermeldung statt zu einem Serverfehler; zu große Zeiträume werden auf zehn Jahre begrenzt.
+- Zu jeder Lampe wird jetzt ihre eigene Netzadresse gespeichert, nicht mehr bei allen dieselbe Adresse des Servers.
 
 ### Sicherheit
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.
