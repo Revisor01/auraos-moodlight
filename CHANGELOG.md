@@ -66,6 +66,9 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   Tracking — `releases/` steht in der .gitignore, die Binaries hängen an den
   GitHub-Releases, die Release-Notes sind in diesen CHANGELOG übernommen
 
+### Behoben
+- Ungültige Zeiträume oder Mengen bei der Abfrage des Stimmungsverlaufs führen zu einer verständlichen Fehlermeldung statt zu einem Serverfehler; zu große Zeiträume werden auf zehn Jahre begrenzt.
+
 ### Sicherheit
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.
 - Die Sperre nach falschen Passwörtern im Dashboard gilt jetzt je Absender. Bisher sperrten fünf Fehlversuche von irgendwem die Anmeldung für alle.
