@@ -192,7 +192,8 @@ def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
 
         lines = raw_response_content.split('\n')
         score_pattern = re.compile(r"^\s*(\d+):\s*([-+]?\d*\.?\d+)\s*$")
-        parsed_count = 0
+        parsed_indices = set()
+        doppelt = False
         for line in lines:
             match = score_pattern.match(line)
             if match:
@@ -200,8 +201,12 @@ def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
                     index = int(match.group(1)) - 1
                     score = float(match.group(2))
                     if 0 <= index < len(scores):
+                        # Eine doppelte Nummer kann eine fehlende verdecken, deren Score sonst still 0.0 bliebe.
+                        if index in parsed_indices:
+                            doppelt = True
+                            logging.warning(f"Score für Nummer {index+1} mehrfach geliefert. Zeile: '{line}'")
                         scores[index] = max(-1.0, min(1.0, score))
-                        parsed_count += 1
+                        parsed_indices.add(index)
                         logging.debug(f"  Geparster Score für Index {index}: {scores[index]}")
                     else:
                         logging.warning(f"Geparster Index {index+1} außerhalb des Bereichs ({len(scores)} Headlines). Zeile: '{line}'")
@@ -210,12 +215,12 @@ def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
             elif line.strip():
                 logging.warning(f"Unerwartetes Format in Antwortzeile von Anthropic: '{line}'")
 
-        logging.info(f"Erfolgreich {parsed_count} Scores aus der Anthropic-Antwort geparst.")
-        if parsed_count != len(headlines_batch):
+        logging.info(f"Erfolgreich {len(parsed_indices)} Scores aus der Anthropic-Antwort geparst.")
+        if doppelt or len(parsed_indices) != len(headlines_batch):
             # Teilparse verwerfen, statt fehlende Scores still auf 0.0 zu lassen.
             logging.warning(
                 f"Nicht alle Scores geparst! Erwartet: {len(headlines_batch)}, "
-                f"Geparsed: {parsed_count}. Analyse-Zyklus wird verworfen."
+                f"Geparsed: {len(parsed_indices)}, doppelte Nummern: {doppelt}. Analyse-Zyklus wird verworfen."
             )
             analysefehler.merken(analysefehler.ANTWORT_UNVOLLSTAENDIG)
             return None

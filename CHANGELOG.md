@@ -73,6 +73,8 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   trotzdem weiter aus; bisher war dann die ganze Schnittstelle nicht erreichbar.
 - Scheitert eine Analyse an einer vorübergehenden Störung, versucht der Server es
   nach fünf Minuten erneut statt erst zur nächsten regulären Aktualisierung.
+- Liefert die Bewertung eine Schlagzeile doppelt und eine andere gar nicht, wird
+  die Analyse verworfen, statt die fehlende Schlagzeile still als neutral zu zählen.
 
 ### Sicherheit
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.

@@ -65,6 +65,16 @@ class TestSentimentRequest(unittest.TestCase):
         result, _ = self._run([_text("1: -0.4")], ["Krise", "Durchbruch"])
         self.assertIsNone(result)
 
+    def test_doppelte_nummer_ersetzt_keine_fehlende(self):
+        result, _ = self._run([_text("1: -0.4\n1: 0.3")], ["Krise", "Durchbruch"])
+        self.assertIsNone(result)
+        self.assertEqual(self.app_module.analysefehler.letzter_grund(), "antwort_unvollstaendig")
+
+    def test_vollstaendige_antwort_in_beliebiger_reihenfolge(self):
+        result, _ = self._run([_text("2: 0.7\n1: -0.4")], ["Krise", "Durchbruch"])
+        self.assertEqual(result, [-0.4, 0.7])
+        self.assertIsNone(self.app_module.analysefehler.letzter_grund())
+
 
 if __name__ == '__main__':
     unittest.main()
