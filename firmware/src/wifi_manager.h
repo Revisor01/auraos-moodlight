@@ -31,5 +31,8 @@ void checkAndReconnectWifi();
 // AP-Modus mit Server-Start (fuer Setup-Phase in setup())
 void startAPModeWithServer();
 
-// Verbindet WiFi und startet die Dienste; false, wenn stattdessen der AP-Modus läuft.
+// Verbindet WiFi und startet die Dienste; false, wenn kein WLAN steht (AP-Modus oder Weiterverbinden im loop()).
 bool connectWiFiAndStartServices();
+
+// NTP, Webserver und mDNS starten; mehrfacher Aufruf startet nichts doppelt.
+void startNetworkServices();
