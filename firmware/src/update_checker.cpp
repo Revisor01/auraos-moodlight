@@ -14,8 +14,64 @@
 #include "led_controller.h"
 #include "sensor_manager.h"   // wifiClientHTTP — dieselbe Client-Instanz wie der Sentiment-Abruf
 #include "MoodlightUtils.h"
+#include "firmware_signing_key.h"
+#include "signature_logic.h"
+
+#include <mbedtls/sha256.h>
+#include <mbedtls/pk.h>
 
 extern WatchdogManager watchdog;
+
+// Signatur der angebotenen Version, gehört zu appState.updateVersion.
+static uint8_t s_signature[SIGNATURE_DER_MAX];
+static size_t s_signatureLen = 0;
+// Damit ein späterer Fund einer signierten Version nur den eigenen Hinweis löscht, keinen Installationsfehler.
+static bool s_unsignedNoticeShown = false;
+
+static void clearUnsignedNotice()
+{
+    if (s_unsignedNoticeShown) {
+        appState.updateLastError = "";
+        s_unsignedNoticeShown = false;
+    }
+}
+
+// Rechnet SHA-256 über das, was in die OTA-Partition geht; gibt den Kontext auf jedem Rückweg frei.
+struct FirmwareHasher {
+    mbedtls_sha256_context ctx;
+    FirmwareHasher()
+    {
+        mbedtls_sha256_init(&ctx);
+        mbedtls_sha256_starts(&ctx, 0);
+    }
+    ~FirmwareHasher() { mbedtls_sha256_free(&ctx); }
+    void update(const uint8_t *data, size_t len) { mbedtls_sha256_update(&ctx, data, len); }
+    void finish(uint8_t out[32]) { mbedtls_sha256_finish(&ctx, out); }
+};
+
+static bool verifyFirmwareSignature(const uint8_t hash[32], String &error)
+{
+    mbedtls_pk_context pk;
+    mbedtls_pk_init(&pk);
+
+    int rc = mbedtls_pk_parse_public_key(&pk,
+                                         (const unsigned char *)FIRMWARE_SIGNING_PUBLIC_KEY,
+                                         sizeof(FIRMWARE_SIGNING_PUBLIC_KEY));
+    if (rc != 0 || !mbedtls_pk_can_do(&pk, MBEDTLS_PK_ECKEY)) {
+        mbedtls_pk_free(&pk);
+        error = String(F("Signaturschluessel der Firmware unlesbar (")) + String(rc) + F(")");
+        return false;
+    }
+
+    rc = mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, 32, s_signature, s_signatureLen);
+    mbedtls_pk_free(&pk);
+
+    if (rc != 0) {
+        error = F("Signatur ungueltig: Die Datei stammt nicht vom Projekt oder wurde veraendert");
+        return false;
+    }
+    return true;
+}
 
 // Getrennt von apiUrl, die den ganzen Sentiment-Pfad enthält.
 static String updateApiBase()
@@ -79,7 +135,10 @@ bool checkForUpdate()
 
     bool available = doc["update_available"] | false;
 
+    s_signatureLen = 0;
+
     if (!available) {
+        clearUnsignedNotice();
         appState.updateAvailable = false;
         appState.updateVersion = "";
         appState.updateReleaseUrl = "";
@@ -105,6 +164,19 @@ bool checkForUpdate()
         debug(String(F("Update-Pruefung: gemeldete Groesse zu klein (")) +
               String(fwSize) + F(" Bytes) — ignoriert"));
         return false;
+    }
+
+    const char *sigB64 = doc["firmware_signature"] | "";
+    size_t sigLen = signatureFromBase64(sigB64, s_signature, sizeof(s_signature));
+    if (sigLen > 0 && isEcdsaDerSignature(s_signature, sigLen)) {
+        s_signatureLen = sigLen;
+        clearUnsignedNotice();
+    } else {
+        // Angezeigt wird die Version trotzdem, damit klar ist, warum nichts installiert wird.
+        appState.updateLastError = String(F("Version ")) + version +
+                                   F(" ist nicht signiert und laesst sich nicht online installieren");
+        s_unsignedNoticeShown = true;
+        debug(appState.updateLastError);
     }
 
     appState.updateAvailable = true;
@@ -157,6 +229,15 @@ bool downloadAndInstallUpdate()
 
     if (WiFi.status() != WL_CONNECTED) {
         appState.updateLastError = F("Keine WLAN-Verbindung");
+        return false;
+    }
+
+    // Vor dem Download, damit eine unsignierte Version nicht erst 1,3 MB über das Netz zieht.
+    if (s_signatureLen == 0) {
+        appState.updateLastError = String(F("Version ")) + appState.updateVersion +
+                                   F(" ist nicht signiert und wird nicht installiert");
+        s_unsignedNoticeShown = true;
+        debug(appState.updateLastError);
         return false;
     }
 
@@ -245,6 +326,7 @@ bool downloadAndInstallUpdate()
     size_t written = 0;
     bool magicChecked = false;
     unsigned long lastData = millis();
+    FirmwareHasher hasher;
 
     while (http.connected() && written < (size_t)contentLength) {
         size_t available = stream->available();
@@ -286,6 +368,8 @@ bool downloadAndInstallUpdate()
             }
         }
 
+        hasher.update(buffer, read);
+
         if (Update.write(buffer, read) != read) {
             appState.updateLastError = String(F("Schreibfehler: ")) +
                                        String(Update.errorString());
@@ -307,6 +391,19 @@ bool downloadAndInstallUpdate()
     if (written != (size_t)contentLength) {
         appState.updateLastError = String(F("Unvollstaendig: ")) + String(written) +
                                    F(" von ") + String(contentLength) + F(" Bytes");
+        debug(appState.updateLastError);
+        Update.abort();
+        appState.updateInProgress = false;
+        setStatusLED(0);
+        return false;
+    }
+
+    // Update.end() würde die neue Partition aktivieren, deshalb vorher die Signatur.
+    uint8_t hash[32];
+    hasher.finish(hash);
+    String sigError;
+    if (!verifyFirmwareSignature(hash, sigError)) {
+        appState.updateLastError = sigError;
         debug(appState.updateLastError);
         Update.abort();
         appState.updateInProgress = false;
