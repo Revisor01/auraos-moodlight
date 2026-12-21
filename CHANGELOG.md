@@ -67,6 +67,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   GitHub-Releases, die Release-Notes sind in diesen CHANGELOG übernommen
 
 ### Sicherheit
+- Findet die eingerichtete Lampe nach dem Einschalten ihr WLAN nicht, etwa weil der Router nach einem Stromausfall noch startet, öffnet sie nicht mehr sofort ihr offenes Einrichtungsnetz, sondern versucht es weiter und öffnet es erst nach 15 Minuten ohne jede Verbindung.
 - Die Lampe nimmt Befehle wie Neustart, Werksreset, Farbwechsel oder Firmware-Upload nicht mehr von fremden Webseiten an, die im Browser eines Geräts im selben Netz geöffnet sind; die eigene Oberfläche, curl und Automationen funktionieren weiter.
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.
 - Die Sperre nach falschen Passwörtern im Dashboard gilt jetzt je Absender. Bisher sperrten fünf Fehlversuche von irgendwem die Anmeldung für alle.
