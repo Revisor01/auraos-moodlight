@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_headlines_cap import _install_flask_stub  # noqa: E402
+import laufzeit  # noqa: E402
 
 
 class _FakeMessages:
@@ -40,7 +41,7 @@ class TestSentimentRequest(unittest.TestCase):
 
     def _run(self, content, headlines):
         messages = _FakeMessages(content)
-        with patch.object(self.app_module, 'anthropic_client', SimpleNamespace(messages=messages)):
+        with patch.object(laufzeit, '_anthropic_client', SimpleNamespace(messages=messages)):
             result = self.app_module.analyze_sentiment_claude(headlines)
         return result, messages.kwargs
 

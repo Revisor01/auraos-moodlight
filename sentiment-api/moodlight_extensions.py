@@ -14,7 +14,7 @@ from shared_config import CACHE_KEY_CURRENT, CACHE_KEY_CURRENT_LEGACY
 from background_worker import get_background_worker
 import time
 import requests as http_requests
-import anthropic as anthropic_sdk
+import laufzeit
 
 logger = logging.getLogger(__name__)
 
@@ -665,10 +665,8 @@ def register_moodlight_endpoints(app):
                 new_key = str(data['anthropic_api_key']).strip()
                 if new_key:  # Leer = unverändert
                     db.set_setting('anthropic_api_key', new_key)
-                    # anthropic_client in app.py neu initialisieren
                     try:
-                        import app as main_app
-                        main_app.anthropic_client = anthropic_sdk.Anthropic(api_key=new_key, timeout=45.0)
+                        laufzeit.anthropic_client_setzen(new_key)
                         logger.info("Anthropic Client mit neuem API Key neu initialisiert")
                     except Exception as e:
                         logger.error(f"Fehler beim Neu-Initialisieren des Anthropic Client: {e}")
@@ -685,13 +683,13 @@ def register_moodlight_endpoints(app):
                     return jsonify({"status": "error", "message": "current_password ist Pflichtfeld beim Passwort-Ändern"}), 400
 
                 try:
-                    import app as main_app
                     from werkzeug.security import check_password_hash, generate_password_hash
-                    if not main_app._admin_password_hash or not check_password_hash(main_app._admin_password_hash, current_password):
+                    aktueller_hash = laufzeit.admin_password_hash()
+                    if not aktueller_hash or not check_password_hash(aktueller_hash, current_password):
                         return jsonify({"status": "error", "message": "Aktuelles Passwort falsch"}), 403
                     new_hash = generate_password_hash(new_password)
                     db.set_setting('admin_password_hash', new_hash)
-                    main_app._admin_password_hash = new_hash
+                    laufzeit.admin_password_hash_setzen(new_hash)
                     changes.append("admin_password=****")
                 except Exception as e:
                     logger.error(f"Fehler beim Passwort-Ändern: {e}")

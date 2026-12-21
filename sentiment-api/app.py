@@ -12,11 +12,11 @@ import re
 import math
 import time
 import threading
-import anthropic
-from anthropic import Anthropic, APIConnectionError, RateLimitError, APIStatusError
+from anthropic import APIConnectionError, RateLimitError, APIStatusError
 from shared_config import get_sentiment_category
 import analysefehler
 import feedabruf
+import laufzeit
 from moodlight_extensions import api_login_required
 
 app = Flask(__name__)
@@ -91,8 +91,8 @@ def load_settings_from_db():
 
 # --- Admin-Passwort und API-Keys aus DB laden (Env-Variablen als Fallback) ---
 _startup_settings = load_settings_from_db()
-_admin_password_hash = _startup_settings['admin_password_hash']
-if not _admin_password_hash:
+laufzeit.admin_password_hash_setzen(_startup_settings['admin_password_hash'])
+if not laufzeit.admin_password_hash():
     logging.warning("ADMIN_PASSWORD nicht gesetzt (weder DB noch Env) — Login deaktiviert!")
 
 DEFAULT_HEADLINES_PER_SOURCE_MAIN = 2
@@ -102,10 +102,9 @@ DEFAULT_HEADLINES_FROM_ENV = _startup_settings['headlines_per_source']
 
 # --- Anthropic Client initialisieren ---
 anthropic_api_key = _startup_settings['anthropic_api_key']
-anthropic_client = None
 if anthropic_api_key:
     try:
-        anthropic_client = Anthropic(api_key=anthropic_api_key, timeout=45.0)
+        laufzeit.anthropic_client_setzen(anthropic_api_key)
         logging.info("Anthropic Client erfolgreich initialisiert.")
     except Exception as e:
         logging.error(f"Fehler bei der Initialisierung des Anthropic Clients: {e}")
@@ -133,6 +132,7 @@ SENTIMENT_MODEL = "claude-haiku-5-5"
 def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
     """Analysiert Headlines per Anthropic API."""
     analysefehler.merken(None)
+    anthropic_client = laufzeit.anthropic_client()
     if not anthropic_client:
         logging.error("Anthropic Client nicht verfügbar in analyze_sentiment_claude.")
         analysefehler.merken(analysefehler.AUTH)
@@ -438,6 +438,7 @@ def health_check():
   elif frische["status"] == "degraded" and health["status"] == "healthy":
     health["status"] = "degraded"
 
+  anthropic_client = laufzeit.anthropic_client()
   health["checks"]["anthropic"] = {
     "status": "healthy" if anthropic_client else "unhealthy",
     "available": anthropic_client is not None
@@ -460,7 +461,7 @@ def _fetch_single_feed_for_news(source: str, url: str, num_headlines_per_source:
 @app.route('/api/news', methods=['GET'])
 @api_login_required
 def get_news():
-    if not anthropic_client: return jsonify({"status": "error", "message": "Sentiment-Analyse-Dienst nicht bereit (Anthropic Problem)."}), 503
+    if not laufzeit.anthropic_client(): return jsonify({"status": "error", "message": "Sentiment-Analyse-Dienst nicht bereit (Anthropic Problem)."}), 503
 
     # RSS-Feeds aus der DB
     from database import get_database
@@ -641,7 +642,8 @@ def login_page():
             return render_template('login.html', error=error), 429
 
         password = request.form.get('password', '')
-        if _admin_password_hash and check_password_hash(_admin_password_hash, password):
+        password_hash = laufzeit.admin_password_hash()
+        if password_hash and check_password_hash(password_hash, password):
             _login_rate_limit_reset(client_ip)
             session['authenticated'] = True
             session.permanent = True
@@ -703,7 +705,7 @@ if __name__ == '__main__':
 
     is_debug_mode = os.environ.get('FLASK_ENV') == 'development'
     logging.info(f"Starte Flask App im {'Debug' if is_debug_mode else 'Production'} Modus (Claude Haiku + PostgreSQL + Redis)...")
-    if not anthropic_client:
+    if not laufzeit.anthropic_client():
         logging.warning("!!! Anthropic Client konnte nicht initialisiert werden (fehlender API Key?). API wird Fehler zurückgeben. !!!")
 
     app.run(host='0.0.0.0', port=6237, debug=is_debug_mode)

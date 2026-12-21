@@ -17,6 +17,7 @@ sys.modules.setdefault('feedparser', MagicMock())
 sys.modules.setdefault('requests', MagicMock())
 
 from test_login_rate_limit import _install_flask_stub  # noqa: E402
+import laufzeit  # noqa: E402
 
 PROXY = '192.168.128.1'
 
@@ -50,7 +51,7 @@ class TestLoginClientIp(unittest.TestCase):
     def _login(self, real_ip):
         with patch.object(self.app_module, 'request', self._anfrage(real_ip)), \
                 patch.object(self.app_module, 'render_template', MagicMock(return_value='')), \
-                patch.object(self.app_module, '_admin_password_hash', None):
+                patch.object(laufzeit, '_admin_password_hash', None):
             return self.app_module.login_page()[1]
 
     def test_sitzungs_cookie_nur_ueber_https_und_nicht_fuer_skripte(self):
