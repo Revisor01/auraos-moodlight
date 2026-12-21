@@ -242,6 +242,11 @@ class FirmwareSignaturTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             firmware_mirror._mirror_paths('9.99\n')
 
+    def test_verboten_ueberlange_version(self):
+        self.assertIsNone(firmware_mirror._parse_version('1' * 5 + '.1'))
+        with self.assertRaises(ValueError):
+            firmware_mirror._mirror_paths('1' * 5000 + '.1')
+
     def test_verboten_pfad_ausserhalb_des_spiegels(self):
         with self.assertRaises(ValueError):
             firmware_mirror._mirror_paths('../9.99')

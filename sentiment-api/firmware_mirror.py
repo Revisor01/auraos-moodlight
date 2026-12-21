@@ -40,7 +40,7 @@ KEY_RELEASED = 'firmware_released_version'   # Was die Geräte bekommen dürfen
 KEY_LATEST_MIRRORED = 'firmware_latest_mirrored'  # Was zuletzt gespiegelt wurde
 
 # Version im Format 9.16 — bewusst eng, weil daraus Dateinamen gebaut werden
-VERSION_RE = re.compile(r'\d+\.\d+')
+VERSION_RE = re.compile(r'\d{1,4}\.\d{1,4}')
 
 
 def _parse_version(value: str):
@@ -69,9 +69,10 @@ def _mirror_paths(version: str):
         raise ValueError(f"Ungueltige Version: {version!r}")
     spiegel = os.path.normpath(str(MIRROR_DIR))
     # Doppelt zur Versionsprüfung, damit kein Pfad aus dem Spiegel herausführt.
-    if not os.path.normpath(os.path.join(spiegel, version)).startswith(spiegel + os.sep):
+    verzeichnis = os.path.normpath(os.path.join(spiegel, version))
+    if not verzeichnis.startswith(spiegel + os.sep):
         raise ValueError(f"Version außerhalb des Spiegels: {version!r}")
-    base = MIRROR_DIR / version
+    base = Path(verzeichnis)
     return {
         'dir': base,
         'firmware': base / f'Firmware-{version}-AuraOS.bin',
