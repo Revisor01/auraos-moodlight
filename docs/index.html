@@ -20,7 +20,7 @@
   --c1: #F0555A;
   --c2: #F5A524;
   --c3: #4C97F5;
-  --c4: #8A2BE2;
+  --c4: #7C84F5;
   --c5: #B455F5;
 
   --bg:        #0B0E14;
@@ -31,9 +31,8 @@
 
   --fg:      #F4F6FA;
   --fg-mid:  #9BA6B8;
-  --fg-low:  #6B7688;
+  --fg-low:  #7C8799;
 
-  --accent:  #A855F7;
 
   --step--1: clamp(.83rem, .81rem + .1vw, .9rem);
   --step-0:  clamp(1.03rem, 1rem + .16vw, 1.14rem);
@@ -57,8 +56,7 @@
     --fg:        #10141C;
     --fg-mid:    #4B5566;
     --fg-low:    #78838F;
-    --accent:    #8A2BE2;
-    --c1: #D93A40; --c2: #C97A08; --c3: #1F6FD4; --c4: #7425c9; --c5: #8A2BE2;
+    --c1: #D93A40; --c2: #C97A08; --c3: #1F6FD4; --c4: #4A52D6; --c5: #8A2BE2;
   }
 }
 :root[data-theme="light"] {
@@ -70,8 +68,7 @@
   --fg:        #10141C;
   --fg-mid:    #4B5566;
   --fg-low:    #78838F;
-  --accent:    #8A2BE2;
-  --c1: #D93A40; --c2: #C97A08; --c3: #1F6FD4; --c4: #7425c9; --c5: #8A2BE2;
+  --c1: #D93A40; --c2: #C97A08; --c3: #1F6FD4; --c4: #4A52D6; --c5: #8A2BE2;
 }
 :root[data-theme="dark"] {
   --bg:        #0B0E14;
@@ -81,9 +78,8 @@
   --line-soft: rgba(255,255,255,.055);
   --fg:        #F4F6FA;
   --fg-mid:    #9BA6B8;
-  --fg-low:    #6B7688;
-  --accent:    #A855F7;
-  --c1: #F0555A; --c2: #F5A524; --c3: #4C97F5; --c4: #8A2BE2; --c5: #B455F5;
+  --fg-low:    #7C8799;
+  --c1: #F0555A; --c2: #F5A524; --c3: #4C97F5; --c4: #7C84F5; --c5: #B455F5;
 }
 
 * { box-sizing: border-box; }
@@ -117,7 +113,7 @@ h1, h2, h3, .fig-num, .live-word, .pull, .closing-line, .kicker {
 }
 .progress span {
   display: block; height: 100%; width: 0%;
-  background: linear-gradient(90deg, var(--c1), var(--c2) 30%, var(--c3) 55%, var(--c4) 78%, var(--c5));
+  background: var(--fg-low);
   transition: width .1s linear;
 }
 
@@ -137,7 +133,7 @@ h1, h2, h3, .fig-num, .live-word, .pull, .closing-line, .kicker {
   font-size: var(--step--1);
   letter-spacing: .2em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--fg-mid);
   font-weight: 600;
   margin-bottom: 1.8rem;
 }
@@ -168,13 +164,9 @@ h1 {
 .live-dot {
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--fg-low);
-  box-shadow: 0 0 0 0 transparent;
-  transition: background .7s var(--ease), box-shadow .7s var(--ease);
+  transition: background .7s var(--ease);
 }
-.live[data-state="ok"] .live-dot {
-  background: var(--live-color, var(--accent));
-  box-shadow: 0 0 12px 1px var(--live-color, var(--accent));
-}
+.live[data-state="ok"] .live-dot { background: var(--live-color, #8A94A6); }
 @media (prefers-reduced-motion: no-preference) {
   .live[data-state="ok"] .live-dot { animation: pulse 3.4s var(--ease) infinite; }
 }
@@ -196,7 +188,13 @@ h1 {
 .scale { position: relative; height: 1.4rem; }
 .scale-track {
   position: absolute; inset: .5rem 0 auto; height: .3rem; border-radius: 999px;
-  background: linear-gradient(90deg, var(--c1), var(--c2) 27%, var(--c3) 52%, var(--c4) 76%, var(--c5));
+  /* Harte Stopps: die Lampe kennt fünf Stufen, keine Zwischentöne. */
+  background: linear-gradient(90deg,
+    var(--c1) 0 calc(20% - 1.5px), transparent 0 calc(20% + 1.5px),
+    var(--c2) 0 calc(40% - 1.5px), transparent 0 calc(40% + 1.5px),
+    var(--c3) 0 calc(60% - 1.5px), transparent 0 calc(60% + 1.5px),
+    var(--c4) 0 calc(80% - 1.5px), transparent 0 calc(80% + 1.5px),
+    var(--c5) 0);
   opacity: .55;
 }
 .scale-pin {
@@ -255,8 +253,7 @@ h1 {
 .fig-num span { font-size: .42em; letter-spacing: 0; margin-left: .1em; }
 .fig-num.dim { color: var(--fg-low); }
 .fig-num.bright {
-  color: var(--c5);
-  text-shadow: 0 0 26px color-mix(in srgb, var(--c5) 45%, transparent);
+  color: var(--fg);
 }
 .fig-a { font-size: var(--step--1); line-height: 1.58; }
 .chapter-close { max-width: var(--measure); }
@@ -270,7 +267,7 @@ h1 {
   color: var(--fg);
   margin: 2.8rem 0 0;
   padding-left: 1.4rem;
-  border-left: 2px solid var(--accent);
+  border-left: 2px solid var(--fg);
   max-width: none;
 }
 
@@ -287,7 +284,7 @@ h1 {
   display: block;
   font-family: 'Clash Display', sans-serif;
   font-size: .78rem; letter-spacing: .1em;
-  color: var(--accent);
+  color: var(--fg-low);
   border-top: 1px solid var(--line);
   padding-top: .8rem; margin-bottom: .9rem;
 }
@@ -312,8 +309,8 @@ h1 {
   color: var(--fg-low) !important;
   max-width: none !important;
 }
-.closing-meta a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.closing-meta a:hover { color: var(--fg); }
+.closing-meta a { color: var(--fg); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.closing-meta a:hover { color: var(--fg-mid); }
 
 /* ---------- Einblenden ---------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -325,7 +322,7 @@ h1 {
 }
 
 a:focus-visible, [tabindex]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--fg);
   outline-offset: 4px;
   border-radius: 3px;
 }
@@ -369,7 +366,7 @@ a:focus-visible, [tabindex]:focus-visible {
   letter-spacing: -.02em; margin: 0 0 .4rem;
   color: var(--fg);
 }
-.value-num.accent { color: var(--live-color, var(--accent)); transition: color .9s var(--ease); }
+.value-num.accent { color: var(--live-color, #8A94A6); transition: color .9s var(--ease); }
 .value-hint { font-size: .72rem; color: var(--fg-low); margin: 0; line-height: 1.35; }
 .values-note {
   margin: .9rem 0 0; font-size: var(--step--1);
@@ -389,7 +386,7 @@ a:focus-visible, [tabindex]:focus-visible {
   border-radius: 14px;
   padding: 1.5rem 1.6rem 1.7rem;
 }
-.cmp-rel { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.cmp-rel { border-color: color-mix(in srgb, var(--fg) 28%, var(--line)); }
 .cmp-kind {
   font-size: .7rem; letter-spacing: .13em; text-transform: uppercase;
   color: var(--fg-low) !important; font-weight: 600; margin: 0 0 1rem !important;
@@ -401,7 +398,7 @@ a:focus-visible, [tabindex]:focus-visible {
   margin: 0 0 .35rem !important; color: var(--fg) !important;
 }
 .cmp-big.accent {
-  color: var(--live-color, var(--accent)) !important;
+  color: var(--live-color, #8A94A6) !important;
   transition: color .9s var(--ease);
 }
 .cmp-cat {
@@ -413,11 +410,22 @@ a:focus-visible, [tabindex]:focus-visible {
   position: absolute; inset: .4rem 0 auto; height: .28rem; border-radius: 999px;
 }
 .cmp-bar-track.abs {
-  background: linear-gradient(90deg, var(--c1), var(--c2) 35%, var(--fg-low) 50%, var(--c4) 72%, var(--c5));
+  /* Segmentgrenzen = Kategoriegrenzen des Servers bei -0,5 / -0,2 / +0,1 / +0,3. */
+  background: linear-gradient(90deg,
+    var(--c1) 0 calc(25% - 1.5px), transparent 0 calc(25% + 1.5px),
+    var(--c2) 0 calc(40% - 1.5px), transparent 0 calc(40% + 1.5px),
+    var(--fg-low) 0 calc(55% - 1.5px), transparent 0 calc(55% + 1.5px),
+    var(--c4) 0 calc(65% - 1.5px), transparent 0 calc(65% + 1.5px),
+    var(--c5) 0);
   opacity: .38;
 }
 .cmp-bar-track.rel {
-  background: linear-gradient(90deg, var(--c1), var(--c2) 27%, var(--c3) 52%, var(--c4) 76%, var(--c5));
+  background: linear-gradient(90deg,
+    var(--c1) 0 calc(20% - 1.5px), transparent 0 calc(20% + 1.5px),
+    var(--c2) 0 calc(40% - 1.5px), transparent 0 calc(40% + 1.5px),
+    var(--c3) 0 calc(60% - 1.5px), transparent 0 calc(60% + 1.5px),
+    var(--c4) 0 calc(80% - 1.5px), transparent 0 calc(80% + 1.5px),
+    var(--c5) 0);
   opacity: .55;
 }
 .cmp-bar-zero {
@@ -446,75 +454,7 @@ a:focus-visible, [tabindex]:focus-visible {
   .values { grid-template-columns: 1fr; }
 }
 
-/* ================= Aura: Lichtwolken in der Farbe der Lampe, beim Scrollen stärker ================= */
-.aura {
-  position: fixed; inset: 0;
-  pointer-events: none; z-index: 0;
-  overflow: hidden;
-  /* --lift wird beim Scrollen von 0 auf 1 gefahren */
-  --lift: 0;
-}
-.aura-a, .aura-b {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(70px);
-  will-change: transform, opacity;
-  transition: background 1.6s var(--ease);
-}
-.aura-a {
-  width: 115vmax; height: 115vmax;
-  left: 50%; top: -42vmax;
-  transform: translateX(-50%) scale(calc(.62 + var(--lift) * .5));
-  background: radial-gradient(closest-side,
-    color-mix(in srgb, var(--live-color, var(--accent)) 62%, transparent),
-    transparent 72%);
-  /* Oben zurückhaltend, damit im Hero der Lichtkegel wirkt. */
-  opacity: calc(.04 + var(--lift) * .58);
-}
-.aura-b {
-  width: 90vmax; height: 90vmax;
-  left: 8%; bottom: -46vmax;
-  transform: scale(calc(.55 + var(--lift) * .75));
-  background: radial-gradient(closest-side,
-    color-mix(in srgb, var(--c5) 55%, transparent),
-    transparent 70%);
-  opacity: calc(.05 + var(--lift) * .45);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .aura-a { animation: drift-a 26s ease-in-out infinite alternate; }
-  .aura-b { animation: drift-b 34s ease-in-out infinite alternate; }
-}
-@keyframes drift-a {
-  from { margin-left: -4vw; margin-top: -2vh; }
-  to   { margin-left:  4vw; margin-top:  3vh; }
-}
-@keyframes drift-b {
-  from { margin-left: -3vw; }
-  to   { margin-left:  6vw; }
-}
-
-/* Der Grund selbst hellt sich mit auf */
-body::before {
-  content: '';
-  position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--live-color, var(--accent)) 6%, transparent) 100%);
-  opacity: var(--lift-body, 0);
-  transition: opacity .4s linear;
-}
-
-/* Inhalt liegt ueber der Aura */
 .progress, .hero, main { position: relative; z-index: 1; }
-
-/* Kacheln bleiben lesbar: leicht durchscheinend statt deckend */
-.live, .cmp {
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-.values { background: var(--line); }
-.value { background: color-mix(in srgb, var(--surface) 90%, transparent); }
 
 /* ================= Selber bauen ================= */
 .c5 { background: transparent; }
@@ -544,7 +484,7 @@ body::before {
   margin: 0 0 .9rem !important; color: var(--fg-mid) !important;
 }
 .part-price {
-  font-size: .8rem; color: var(--accent) !important;
+  font-size: .8rem; color: var(--fg) !important;
   margin: 0 !important; font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -578,8 +518,8 @@ body::before {
 .wire-table tr:last-child td { border-bottom: none; }
 .wire-table code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: .92em; color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: .92em; color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
   padding: .12em .45em; border-radius: 4px;
 }
 .wire-note {
@@ -597,7 +537,7 @@ body::before {
 .step-num {
   font-family: 'Clash Display', sans-serif;
   font-size: .78rem; letter-spacing: .1em;
-  color: var(--accent) !important;
+  color: var(--fg-low) !important;
   border-top: 1px solid var(--line);
   padding-top: .8rem; margin: 0 0 .8rem !important;
 }
@@ -611,8 +551,8 @@ body::before {
 }
 .step-diy code, .repo-version code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: .9em; color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: .9em; color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
   padding: .12em .4em; border-radius: 4px;
 }
 
@@ -620,19 +560,19 @@ body::before {
 .repo-link {
   display: inline-flex; align-items: center; gap: .95rem;
   padding: 1.05rem 1.7rem;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg) 24%, transparent);
   border-radius: 12px;
   color: var(--fg); text-decoration: none;
   text-align: left;
   transition: background .2s var(--ease), border-color .2s var(--ease), transform .2s var(--ease);
 }
 .repo-link:hover {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  border-color: var(--fg);
   transform: translateY(-1px);
 }
-.repo-link svg { color: var(--accent); flex-shrink: 0; }
+.repo-link svg { color: var(--fg); flex-shrink: 0; }
 .repo-link strong {
   display: block; font-size: var(--step-0);
   font-weight: 600; margin-bottom: .12rem;
@@ -647,7 +587,7 @@ body::before {
   max-width: none !important;
 }
 .repo-version a { color: var(--fg-mid); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.repo-version a:hover { color: var(--accent); }
+.repo-version a:hover { color: var(--fg); }
 .repo-version .sep { margin: 0 .5rem; opacity: .5; }
 
 /* ================= Aufhellung: --lift (0 oben, 1 unten) interpoliert alle Farbtokens ================= */
@@ -658,15 +598,15 @@ body::before {
   --night-surface: #161A21;
   --night-fg:      #F4F6FA;
   --night-fg-mid:  #9BA6B8;
-  --night-fg-low:  #6B7688;
+  --night-fg-low:  #7C8799;
   --night-line:    rgba(255,255,255,.09);
 
-  --day-bg:        #F6F3FB;
+  --day-bg:        #F4F5F7;
   --day-surface:   #FFFFFF;
-  --day-fg:        #16101F;
-  --day-fg-mid:    #4B4459;
-  --day-fg-low:    #7B7389;
-  --day-line:      rgba(22,16,31,.13);
+  --day-fg:        #10141C;
+  --day-fg-mid:    #4B5566;
+  --day-fg-low:    #667080;
+  --day-line:      rgba(11,14,20,.13);
 }
 
 body {
@@ -687,21 +627,6 @@ body {
   --line-soft: color-mix(in srgb, var(--day-line) calc(var(--lift) * 60%), var(--night-line));
 }
 
-/* Im hellen Grund braucht der Akzent mehr Tiefe, sonst blendet er */
-body {
-  --accent: color-mix(in srgb, #7C22CE calc(var(--lift) * 100%), #A855F7);
-}
-
-/* Die Aura wird nach unten hin zur warmen Aufhellung statt zum Farbnebel */
-.aura-a { mix-blend-mode: screen; }
-.aura-b { mix-blend-mode: screen; }
-@media (prefers-color-scheme: light) {
-  .aura-a, .aura-b { mix-blend-mode: multiply; opacity: calc(.06 + var(--lift) * .22); }
-}
-
-/* Kein zusaetzlicher Overlay-Verlauf mehr — der Grund selbst hellt auf */
-body::before { content: none; }
-
 /* ---- Textfarbe kippt hart (--textlift 0 oder 1), sonst bricht der Kontrast auf ~1.7 ein ---- */
 body {
   --fg:     color-mix(in srgb, var(--day-fg)     calc(var(--textlift, 0) * 100%), var(--night-fg));
@@ -718,7 +643,6 @@ body {
   --surface-2: color-mix(in srgb, var(--day-surface) calc(var(--bglift, 0) * 100%), var(--night-surface));
   --line:      color-mix(in srgb, var(--day-line)    calc(var(--bglift, 0) * 100%), var(--night-line));
   --line-soft: color-mix(in srgb, var(--day-line)    calc(var(--bglift, 0) * 60%),  var(--night-line));
-  --accent:    color-mix(in srgb, #7C22CE            calc(var(--bglift, 0) * 100%), #A855F7);
   background: var(--bg);
 }
 
@@ -742,7 +666,7 @@ body {
   color: var(--fg-low) !important;
 }
 .sources a { color: var(--fg-mid); text-decoration-thickness: 1px; text-underline-offset: 2px; }
-.sources a:hover { color: var(--accent); }
+.sources a:hover { color: var(--fg); }
 
 /* ---- Umschlag als Fade von gut einer Sekunde ---- */
 body,
@@ -842,11 +766,11 @@ h1, h2, h3, p, a, code, .fig-num, .cmp-big, .live-word, .step-num, .part-name {
 
 /* ---- Im Licht: Wortmarke und Wortspiel in der aktuellen Sentiment-Farbe ---- */
 .torch-lit .torch-mark {
-  color: var(--live-color, var(--accent));
+  color: var(--live-color, #8A94A6);
   /* Kein text-shadow, er nahm der Schrift die Kante. */
 }
 .torch-lit .torch-play { color: var(--fg-mid); }
-.torch-lit .torch-play span { color: var(--live-color, var(--accent)); }
+.torch-lit .torch-play span { color: var(--live-color, #8A94A6); }
 
 .torch-hint {
   grid-area: 2 / 1;
@@ -929,14 +853,9 @@ h1, h2, h3, p, a, code, .fig-num, .cmp-big, .live-word, .step-num, .part-name {
 }
 
 /* Wortspiel im Fliesstext (Kapitel 3) */
-.pull em { font-style: normal; color: var(--accent); }
+.pull em { font-style: normal; font-weight: 600; color: var(--fg); }
 
 </style>
-
-<div class="aura" aria-hidden="true">
-  <div class="aura-a"></div>
-  <div class="aura-b"></div>
-</div>
 
 <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
 
@@ -1532,7 +1451,6 @@ h1, h2, h3, p, a, code, .fig-num, .cmp-big, .live-word, .step-num, .part-name {
   // Fortschrittsbalken
   var bar = document.getElementById('progressBar');
   var ticking = false;
-  var aura = document.querySelector('.aura');
   var textHell = 0;
   function updateBar() {
     var h = document.documentElement.scrollHeight - window.innerHeight;
@@ -1542,7 +1460,6 @@ h1, h2, h3, p, a, code, .fig-num, .cmp-big, .live-word, .step-num, .part-name {
     // Leicht beschleunigt, damit das untere Drittel wirklich hell ankommt
     var lift = Math.pow(f, 0.8);
     var v = lift.toFixed(3);
-    if (aura) aura.style.setProperty('--lift', v);
     document.body.style.setProperty('--lift', v);
     document.documentElement.style.setProperty('--lift', v);
 

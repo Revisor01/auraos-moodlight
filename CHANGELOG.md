@@ -29,6 +29,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   (bestanden nur für v9.12 und v9.14)
 
 ### Geändert
+- Die Projektseite kommt ohne lila Akzente, Farbnebel und Farbverläufe aus: Farbe zeigt nur noch, was die Lampe gerade leuchtet, und die Stimmungsskalen bestehen aus fünf getrennten Stufen.
 - Die Weboberfläche der Lampe ist neu gestaltet: ruhige Flächen in Hell und Dunkel,
   die einzige Farbe ist die, die die Lampe gerade zeigt. Die Wochenskala besteht aus
   fünf getrennten Farbstufen, die Statistik hat ein großes Verlaufsdiagramm.
