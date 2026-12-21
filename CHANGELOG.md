@@ -29,6 +29,9 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   (bestanden nur für v9.12 und v9.14)
 
 ### Geändert
+- Einstellungen und Übersicht melden Speichern, Testen und Suchen direkt am Knopf
+  statt in Browser-Fenstern. Neustart, Zurücksetzen und Updates werden mit einem
+  zweiten Klick bestätigt; nach dem Neustart lädt die Seite nach sichtbarem Countdown neu.
 - Die alte Adresse der Feed-Verwaltung führt jetzt direkt zum Feed-Bereich im
   Dashboard; die doppelte Einzelseite entfällt.
 - Die Weboberfläche der Lampe ist neu gestaltet: ruhige Flächen in Hell und Dunkel,
