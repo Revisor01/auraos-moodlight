@@ -6,7 +6,7 @@
 <meta name="description" content="AuraOS Moodlight: Einstellungen der Lampe">
 <title>Einstellungen – AuraOS Moodlight</title>
 <script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
-<link rel="stylesheet" href="/css/style.css?v=10">
+<link rel="stylesheet" href="/css/style.css?v=11">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 </head>
 <body>
@@ -46,7 +46,7 @@
           <p class="help">Groß- und Kleinschreibung beachten.</p>
         </div>
         <div class="actions" style="margin-top:8px">
-          <button class="btn btn-text" type="button" onclick="scanWifi()"><span id="scan-spinner"></span>Netze in der Nähe suchen</button>
+          <button class="btn btn-text" type="button" onclick="scanWifi(this)">Netze in der Nähe suchen</button>
         </div>
         <div class="wifi-list" id="wifi-list" aria-live="polite"></div>
 
@@ -57,10 +57,10 @@
         </div>
 
         <div class="actions">
-          <button class="btn" type="button" onclick="saveWiFiSettings()">Speichern und verbinden</button>
+          <button class="btn" type="button" onclick="saveWiFiSettings(this)">Speichern und verbinden</button>
         </div>
         <div class="actions section">
-          <button class="btn btn-danger" type="button" onclick="resetWiFi()">WLAN-Zugang löschen</button>
+          <button class="btn btn-danger" type="button" onclick="resetWiFi(this)">WLAN-Zugang löschen</button>
         </div>
       </section>
 
@@ -93,7 +93,7 @@
         </div>
 
         <div class="actions">
-          <button class="btn" type="button" onclick="saveMQTTSettings()">Speichern und neu starten</button>
+          <button class="btn" type="button" onclick="saveMQTTSettings(this)">Speichern und neu starten</button>
         </div>
       </section>
 
@@ -124,8 +124,8 @@
         </div>
 
         <div class="actions">
-          <button class="btn" type="button" onclick="saveAPISettings()">Speichern</button>
-          <button class="btn btn-2" type="button" onclick="testAPI()"><span id="test-spinner"></span>Dienst testen</button>
+          <button class="btn" type="button" onclick="saveAPISettings(this)">Speichern</button>
+          <button class="btn btn-2" type="button" onclick="testAPI(this)">Dienst testen</button>
         </div>
       </section>
 
@@ -134,8 +134,8 @@
         <p class="lead">Die Farbe, die die Lampe für jede Stufe der Weltlage zeigt.</p>
         <div id="color-settings" class="color-settings" aria-label="Farbe je Stufe"><p class="small">Farben werden geladen …</p></div>
         <div class="actions">
-          <button class="btn" type="button" onclick="saveColorSettings()">Farben speichern</button>
-          <button class="btn btn-text" type="button" onclick="resetDefaultColors()">Standardfarben einsetzen</button>
+          <button class="btn" type="button" onclick="saveColorSettings(this)">Farben speichern</button>
+          <button class="btn btn-text" type="button" onclick="resetDefaultColors(this)">Standardfarben einsetzen</button>
         </div>
       </section>
 
@@ -148,10 +148,10 @@
           <span class="switch"><input type="checkbox" id="update-check-enabled" onchange="saveUpdateSettings()"><span class="slider"></span></span>
         </div>
         <p class="help">Die Lampe fragt nur nach freigegebenen Versionen. Installiert wird erst auf Klick.</p>
-        <p id="update-check-result" class="alert" style="display:none"></p>
+        <p id="update-check-result" class="alert" role="status" style="display:none"></p>
 
         <div class="actions" id="online-update-actions">
-          <button class="btn" id="install-update-btn" type="button" onclick="installOnlineUpdate()" style="display:none">Update installieren</button>
+          <button class="btn" id="install-update-btn" type="button" onclick="installOnlineUpdate(this)" style="display:none">Update installieren</button>
           <button class="btn btn-2" id="check-update-btn" type="button" onclick="checkForUpdateNow()">Jetzt suchen</button>
           <a class="btn btn-text" id="release-notes-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none">Was ist neu?</a>
         </div>
@@ -159,7 +159,7 @@
         <div id="online-update-progress" class="section" style="display:none">
           <p id="online-update-step" class="h3">Update wird vorbereitet …</p>
           <div class="upload-progress"><div class="upload-progress-bar" id="online-update-bar">0%</div></div>
-          <p class="help" id="online-update-detail">Nicht unterbrechen und die Lampe nicht vom Strom trennen.</p>
+          <p class="help" id="online-update-detail" role="status">Nicht unterbrechen und die Lampe nicht vom Strom trennen.</p>
         </div>
 
         <h3 class="h3 section" style="margin-top:48px">Update aus Dateien</h3>
@@ -189,11 +189,11 @@
         <div id="update-progress" class="section" style="display:none">
           <p id="update-step" class="h3">Warte …</p>
           <div class="upload-progress"><div class="upload-progress-bar" id="update-bar">0%</div></div>
-          <p class="help" id="update-status"></p>
+          <p class="help" id="update-status" role="status"></p>
         </div>
 
         <div class="actions">
-          <button class="btn btn-2" id="update-btn" type="button" onclick="startFullUpdate()" disabled>Dateien installieren</button>
+          <button class="btn btn-2" id="update-btn" type="button" onclick="startFullUpdate(this)" disabled>Dateien installieren</button>
         </div>
       </section>
 
@@ -218,7 +218,7 @@
           </div>
         </div>
         <div class="actions">
-          <button class="btn" type="button" onclick="saveHardwareSettings()">Speichern und neu starten</button>
+          <button class="btn" type="button" onclick="saveHardwareSettings(this)">Speichern und neu starten</button>
         </div>
       </section>
 
@@ -237,11 +237,11 @@
             <p class="help"><span id="storage-used">–</span> von <span id="storage-total">–</span> belegt (<span id="storage-percent">–</span> %)</p>
           </div>
           <div class="actions">
-            <button class="btn btn-2" type="button" onclick="showAllSettings()">Alle Einstellungen anzeigen</button>
+            <button class="btn btn-2" type="button" onclick="showAllSettings(this)">Alle Einstellungen anzeigen</button>
           </div>
           <div class="actions section">
-            <button class="btn btn-danger" type="button" onclick="if(confirm('Lampe neu starten?')) window.location.href='/restart'">Neu starten</button>
-            <button class="btn btn-danger" type="button" onclick="if(confirm('Wirklich alle Einstellungen zurücksetzen?')) resetAllSettings()">Auf Werkseinstellungen zurücksetzen</button>
+            <button class="btn btn-danger" type="button" onclick="restartLamp(this)">Neu starten</button>
+            <button class="btn btn-danger" type="button" onclick="resetAllSettings(this)">Auf Werkseinstellungen zurücksetzen</button>
           </div>
         </div>
 
@@ -256,7 +256,7 @@
     </main>
   </div>
 </div>
-<script src="/js/script.js?v=10"></script>
-<script src="/js/setup.js?v=10"></script>
+<script src="/js/script.js?v=11"></script>
+<script src="/js/setup.js?v=11"></script>
 </body>
 </html>

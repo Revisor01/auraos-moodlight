@@ -106,12 +106,16 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
 .actions .push { margin-left: auto; }
 .actions > .btn-text:first-child, .actions > .btn-danger:first-child { margin-left: -12px; }
+.msg { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg-mid); min-width: 0; }
+.msg-ok { color: var(--ok); }
+.msg-err { color: var(--err); }
 .grid > .panel { margin-top: 0 !important; }
 @media (hover: hover) and (pointer: fine) {
   .nav a:hover, .nav button:hover { color: var(--fg); background: var(--surface-2); }
   .btn:hover:not(:disabled) { opacity: .88; }
   .btn-2:hover:not(:disabled), .btn-text:hover:not(:disabled), .btn-danger:hover:not(:disabled) { opacity: 1; background: var(--surface-2); }
 }
+.btn.btn-danger[data-armed] { background: color-mix(in srgb, var(--err) 12%, transparent); }
 
 /* Felder */
 .field { margin-top: 16px; }

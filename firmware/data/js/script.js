@@ -12,6 +12,90 @@ function fmtNum(v, digits) {
   return v.toFixed(digits).replace('-', '\u2212');
 }
 
+// ===== Rückmeldung am Knopf =====
+
+// Eine Meldezeile je Aktionsreihe, damit das Ergebnis dort steht, wo geklickt wurde.
+function say(btn, text, kind) {
+  const row = btn.closest('.actions') || btn.parentNode;
+  let m = row.querySelector('.msg');
+  if (!m) {
+    m = document.createElement('span');
+    m.setAttribute('aria-live', 'polite');
+    row.appendChild(m);
+  }
+  clearTimeout(m._t);
+  m.className = 'msg' + (kind ? ' msg-' + kind : '');
+  m.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+  m.textContent = '';
+  if (kind === 'busy') {
+    const s = document.createElement('span');
+    s.className = 'loading';
+    s.setAttribute('aria-hidden', 'true');
+    m.appendChild(s);
+  }
+  m.append(text || '');
+  if (kind === 'ok') m._t = setTimeout(() => { m.textContent = ''; }, 5000);
+}
+
+// Fehlertexte des Browsers sind englisch und sagen nicht, was zu tun ist.
+function errText(e) {
+  return e instanceof TypeError || !e || !e.message
+    ? 'Lampe nicht erreichbar. Verbindung prüfen und erneut versuchen.'
+    : e.message;
+}
+
+// „Lädt“ erst nach 300 ms und dann mindestens 500 ms, damit schnelle Antworten nicht flackern.
+function act(btn, busyText, work) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  let shown = 0;
+  const t = setTimeout(() => { shown = Date.now(); say(btn, busyText, 'busy'); }, 300);
+  const finish = (r) => {
+    clearTimeout(t);
+    setTimeout(() => {
+      btn.disabled = !!r[2];
+      say(btn, r[1], r[0]);
+      if (r[2]) r[2]();
+    }, shown ? Math.max(0, 500 - (Date.now() - shown)) : 0);
+  };
+  Promise.resolve().then(work).then(finish, (e) => finish(['err', errText(e)]));
+}
+
+// Gefährliches erst beim zweiten Klick; ohne Bestätigung nach 4 s zurück in Ruhe.
+function sure(btn, question) {
+  const reset = (b) => {
+    clearTimeout(b._arm);
+    if (b.dataset.armed) { b.textContent = b.dataset.label; delete b.dataset.armed; }
+  };
+  if (btn.dataset.armed) { reset(btn); return true; }
+  (btn.closest('.actions') || btn.parentNode).querySelectorAll('[data-armed]').forEach(reset);
+  btn.dataset.label = btn.textContent;
+  btn.dataset.armed = '1';
+  btn.textContent = question;
+  say(btn, 'Zum Bestätigen noch einmal klicken.');
+  btn._arm = setTimeout(() => { reset(btn); say(btn, ''); }, 4000);
+  return false;
+}
+
+// Zählt sichtbar herunter und lädt dann neu, solange die Lampe startet.
+function reloadIn(btn, secs) {
+  const tick = () => {
+    say(btn, 'Lampe startet neu, Seite lädt in ' + secs + ' s neu.', 'info');
+    if (secs-- <= 0) { location.reload(); return; }
+    setTimeout(tick, 1000);
+  };
+  tick();
+}
+
+// Die Antwortseite von /restart leitet nach 10 s weiter; dieselbe Zeit hier sichtbar.
+function restartLamp(btn) {
+  if (!sure(btn, 'Wirklich neu starten?')) return;
+  act(btn, 'Startet neu …', () => fetch('/restart').then((r) => {
+    if (!r.ok) throw new Error('Neustart abgelehnt (' + r.status + '). Seite neu laden und erneut versuchen.');
+    return ['info', '', () => reloadIn(btn, 10)];
+  }));
+}
+
 // ===== Hell/Dunkel =====
 
 function isDark() {

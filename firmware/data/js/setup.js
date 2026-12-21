@@ -228,7 +228,7 @@ function loadStorageInfo2() {
     });
 }
 
-function showAllSettings() {
+function showAllSettings(btn) {
     fetch('/api/settings/all')
     .then(r => r.json())
     .then(data => {
@@ -303,7 +303,7 @@ function showAllSettings() {
     })
     .catch(err => {
         console.error('Fehler beim Laden der Einstellungen:', err);
-        alert('Fehler beim Laden: ' + err.message);
+        say(btn, 'Nicht geladen: ' + errText(err), 'err');
     });
 }
 
@@ -327,107 +327,58 @@ function loadHardwareSettings() {
     });
 }
 
-// Save WiFi Settings
-function saveWiFiSettings() {
+// Antwort als Text; Fehlerstatus der Lampe trägt die Begründung im Text.
+function post(url, data) {
+    const opts = { method: 'POST' };
+    if (data !== undefined) {
+        opts.headers = { 'Content-Type': 'application/json' };
+        opts.body = JSON.stringify(data);
+    }
+    return fetch(url, opts).then(r => r.text());
+}
+
+// Fehlende Eingabe direkt am Feld zeigen und dorthin springen.
+function needField(btn, id, text) {
+    say(btn, text, 'err');
+    document.getElementById(id).focus();
+}
+
+function saveWiFiSettings(btn) {
     const ssid = document.getElementById('wifi-ssid').value.trim();
     const pass = document.getElementById('wifi-pass').value.trim();
-    
-    if (!ssid) {
-        alert('Bitte WLAN-SSID eingeben');
-        return;
-    }
-    
-    const data = {
-        ssid: ssid,
-        pass: pass
-    };
-    
-    fetch('/savewifi', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => response.text())
-    .then(result => {
-        if (result === 'OK') {
-            alert('WLAN-Einstellungen erfolgreich gespeichert. Die Lampe startet neu …');
-        } else {
-            alert('Fehler beim Speichern der WLAN-Einstellungen: ' + result);
-        }
-    })
-    .catch(error => {
-        console.error('Error saving WiFi settings:', error);
-        alert('Fehler beim Speichern: ' + error.message);
-    });
+
+    if (!ssid) return needField(btn, 'wifi-ssid', 'Netznamen eingeben oder oben ein Netz wählen.');
+
+    act(btn, 'Wird gespeichert …', () => post('/savewifi', { ssid: ssid, pass: pass }).then(result => {
+        if (result === 'OK') return ['info', 'Gespeichert. Die Lampe startet neu und verbindet sich mit „' + ssid + '“.', () => {}];
+        return ['err', 'Nicht gespeichert: ' + result];
+    }));
 }
 
-// WLAN-Einstellungen zurücksetzen (Button in setup.html)
-function resetWiFi() {
-    if (!confirm('WLAN-Einstellungen wirklich zurücksetzen? Das Gerät startet danach im Access-Point-Modus neu.')) {
-        return;
-    }
+function resetWiFi(btn) {
+    if (!sure(btn, 'Wirklich WLAN-Zugang löschen?')) return;
 
-    fetch('/resetwifi', {
-        method: 'POST'
-    })
-    .then(response => response.text())
-    .then(result => {
-        if (result === 'OK') {
-            alert('WLAN-Einstellungen zurückgesetzt. Die Lampe startet neu …');
-        } else {
-            alert('Fehler beim Zurücksetzen der WLAN-Einstellungen: ' + result);
-        }
-    })
-    .catch(error => {
-        console.error('Error resetting WiFi settings:', error);
-        alert('Fehler beim Zurücksetzen: ' + error.message);
-    });
+    act(btn, 'Wird gelöscht …', () => post('/resetwifi').then(result => {
+        if (result === 'OK') return ['info', 'Gelöscht. Die Lampe startet neu im Access-Point-Modus.', () => {}];
+        return ['err', 'Nicht gelöscht: ' + result];
+    }));
 }
 
-// Save MQTT Settings
-function saveMQTTSettings() {
+function saveMQTTSettings(btn) {
     const enabled = document.getElementById('mqtt-enabled').checked;
     const server = document.getElementById('mqtt-server').value.trim();
     const user = document.getElementById('mqtt-user').value.trim();
     const pass = document.getElementById('mqtt-pass').value.trim();
-    
-    if (enabled && !server) {
-        alert('Bitte MQTT-Server eingeben');
-        return;
-    }
-    
-    const data = {
-        enabled: enabled,
-        server: server,
-        user: user,
-        pass: pass
-    };
-    
-    fetch('/savemqtt', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => response.text())
-    .then(result => {
-        if (result === 'OK') {
-            alert('MQTT-Einstellungen erfolgreich gespeichert. Die Lampe startet neu …');
-        } else {
-            alert('Fehler beim Speichern der MQTT-Einstellungen: ' + result);
-        }
-    })
-    .catch(error => {
-        console.error('Error saving MQTT settings:', error);
-        alert('Fehler beim Speichern: ' + error.message);
-    });
+
+    if (enabled && !server) return needField(btn, 'mqtt-server', 'Broker-Adresse eingeben.');
+
+    act(btn, 'Wird gespeichert …', () => post('/savemqtt', { enabled: enabled, server: server, user: user, pass: pass }).then(result => {
+        if (result === 'OK') return ['info', 'Gespeichert. Die Lampe startet neu …', () => {}];
+        return ['err', 'Nicht gespeichert: ' + result];
+    }));
 }
 
-// Save API Settings
-function saveAPISettings() {
+function saveAPISettings(btn) {
     const apiUrl = document.getElementById('api-url').value.trim();
     const moodInterval = parseInt(document.getElementById('mood-interval').value);
     const dhtEnabled = document.getElementById('dht-enabled').checked;
@@ -439,243 +390,122 @@ function saveAPISettings() {
         dhtEnabled: dhtEnabled,
         dhtInterval: dhtInterval || 300
     };
-    
-    fetch('/saveapi', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => response.text())
-    .then(result => {
-        if (result === 'OK') {
-            alert('API-Einstellungen erfolgreich gespeichert');
-        } else if (result === 'Keine Änderungen') {
-            alert('Keine Änderungen an den Einstellungen erkannt');
-        } else {
-            alert('Fehler beim Speichern der API-Einstellungen: ' + result);
-        }
-    })
-    .catch(error => {
-        console.error('Error saving API settings:', error);
-        alert('Fehler beim Speichern: ' + error.message);
-    });
+
+    act(btn, 'Wird gespeichert …', () => post('/saveapi', data).then(result => {
+        if (result === 'OK') return ['ok', 'Gespeichert'];
+        if (result === 'Keine Änderungen') return ['', 'Keine Änderungen'];
+        return ['err', 'Nicht gespeichert: ' + result];
+    }));
 }
 
-// Test API connection
-function testAPI() {
+function testAPI(btn) {
     const apiUrl = document.getElementById('api-url').value.trim();
 
-    if (!apiUrl) {
-        alert('Bitte API URL eingeben');
-        return;
-    }
+    if (!apiUrl) return needField(btn, 'api-url', 'Adresse des Dienstes eingeben.');
 
-    const spinner = document.getElementById('test-spinner');
-    spinner.innerHTML = '<span class="loading"></span>';
-
-    const data = {
-        apiUrl: apiUrl
-    };
-    
-    fetch('/testapi', {
+    act(btn, 'Dienst wird gefragt …', () => fetch('/testapi', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiUrl: apiUrl })
     })
     .then(response => response.json())
-    .then(result => {
-        spinner.innerHTML = '';
-        
-        if (result.success) {
-            alert('API-Test erfolgreich! Sentiment: ' + result.sentiment);
-        } else {
-            alert('API-Test fehlgeschlagen: ' + result.message);
-        }
-    })
-    .catch(error => {
-        spinner.innerHTML = '';
-        console.error('Error testing API:', error);
-        alert('Fehler beim API-Test: ' + error.message);
-    });
+    .then(result => result.success
+        ? ['ok', 'Dienst antwortet, Wert ' + fmtNum(Number(result.sentiment), 2)]
+        : ['err', 'Dienst antwortet nicht: ' + result.message + '. Adresse prüfen.']));
 }
 
-// Save Color Settings
-function saveColorSettings() {
-    const colorInputs = document.querySelectorAll('.color-input');
+function saveColorSettings(btn) {
     const colors = [];
-    
-    colorInputs.forEach(input => {
-        colors.push(input.value);
-    });
-    
-    const data = {
-        colors: colors
-    };
-    
-    fetch('/savecolors', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => response.text())
-    .then(result => {
-        if (result === 'OK') {
-            alert('Farbeinstellungen erfolgreich gespeichert');
-        } else {
-            alert('Fehler beim Speichern der Farbeinstellungen: ' + result);
-        }
-    })
-    .catch(error => {
-        console.error('Error saving color settings:', error);
-        alert('Fehler beim Speichern: ' + error.message);
-    });
+    document.querySelectorAll('.color-input').forEach(input => colors.push(input.value));
+
+    act(btn, 'Wird gespeichert …', () => post('/savecolors', { colors: colors }).then(result => {
+        if (result === 'OK') return ['ok', 'Gespeichert'];
+        return ['err', 'Nicht gespeichert: ' + result];
+    }));
 }
 
-// Reset to default colors
-function resetDefaultColors() {
-    const defaultColors = [
-        '#FF0000', // sehr negativ (Rot)
-        '#FFA500', // negativ (Orange)
-        '#1E90FF', // neutral (Blau)
-        '#545DF0', // positiv (Indigo/Violett-Blau)
-        '#8A2BE2'  // sehr positiv (Violett)
-    ];
-    
-    const colorInputs = document.querySelectorAll('.color-input');
-    colorInputs.forEach((input, index) => {
+function resetDefaultColors(btn) {
+    const defaultColors = ['#FF0000', '#FFA500', '#1E90FF', '#545DF0', '#8A2BE2'];
+
+    document.querySelectorAll('.color-input').forEach((input, index) => {
         if (index < defaultColors.length) {
             input.value = defaultColors[index];
         }
     });
-    
-    alert('Standardfarben wurden wiederhergestellt. Zum Übernehmen „Farben speichern“ wählen.');
+
+    say(btn, 'Standardfarben eingesetzt. Zum Übernehmen „Farben speichern“ wählen.');
 }
 
-// Save Hardware Settings
-function saveHardwareSettings() {
+function saveHardwareSettings(btn) {
     const ledPin = parseInt(document.getElementById('led-pin').value);
     const dhtPin = parseInt(document.getElementById('dht-pin').value);
     const numLeds = parseInt(document.getElementById('num-leds').value);
-    
-    if (isNaN(ledPin) || isNaN(dhtPin) || isNaN(numLeds)) {
-        alert('Bitte gültige Werte für alle Felder eingeben');
-        return;
-    }
-    
-    const data = {
-        ledPin: ledPin,
-        dhtPin: dhtPin,
-        numLeds: numLeds
-    };
-    
-    fetch('/savehardware', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => response.text())
-    .then(result => {
-        if (result === 'OK') {
-            alert('Hardware-Einstellungen erfolgreich gespeichert. Die Lampe startet neu …');
-        } else if (result === 'Keine Änderungen') {
-            alert('Keine Änderungen an den Hardware-Einstellungen erkannt');
-        } else {
-            alert('Fehler beim Speichern der Hardware-Einstellungen: ' + result);
-        }
-    })
-    .catch(error => {
-        console.error('Error saving hardware settings:', error);
-        alert('Fehler beim Speichern: ' + error.message);
-    });
+
+    if (isNaN(ledPin)) return needField(btn, 'led-pin', 'LED-Pin eingeben.');
+    if (isNaN(dhtPin)) return needField(btn, 'dht-pin', 'Sensor-Pin eingeben.');
+    if (isNaN(numLeds)) return needField(btn, 'num-leds', 'Anzahl LEDs eingeben.');
+
+    act(btn, 'Wird gespeichert …', () => post('/savehardware', { ledPin: ledPin, dhtPin: dhtPin, numLeds: numLeds }).then(result => {
+        // „OK (…)“ heißt: gespeichert und Neustart geplant, einzelne Pins verworfen.
+        if (result.indexOf('OK') === 0) return ['info', 'Gespeichert' + result.slice(2) + '. Die Lampe startet neu …', () => {}];
+        if (result === 'Keine Änderungen') return ['', 'Keine Änderungen'];
+        return ['err', 'Nicht gespeichert: ' + result];
+    }));
 }
 
-// Reset all settings
-function resetAllSettings() {
-    fetch('/factoryreset', {
-        method: 'POST'
-    })
-    .then(response => response.text())
-    .then(result => {
-        if (result === 'OK') {
-            alert('Alle Einstellungen wurden zurückgesetzt. Die Lampe startet neu …');
-        } else {
-            alert('Fehler beim Zurücksetzen der Einstellungen: ' + result);
-        }
-    })
-    .catch(error => {
-        console.error('Error resetting settings:', error);
-        alert('Fehler beim Zurücksetzen: ' + error.message);
-    });
+function resetAllSettings(btn) {
+    if (!sure(btn, 'Wirklich alles zurücksetzen?')) return;
+
+    act(btn, 'Wird zurückgesetzt …', () => post('/factoryreset').then(result => {
+        if (result === 'OK') return ['info', 'Zurückgesetzt. Die Lampe startet neu im Access-Point-Modus.', () => {}];
+        return ['err', 'Nicht zurückgesetzt: ' + result];
+    }));
 }
 
-// WiFi scanning
-function scanWifi() {
-    const spinner = document.getElementById('scan-spinner');
-    spinner.innerHTML = '<span class="loading"></span>';
-    
+function scanWifi(btn) {
     const wifiList = document.getElementById('wifi-list');
-    wifiList.innerHTML = '<p class="small">Suche Netze in der Nähe …</p>';
-    
-    fetch('/wifiscan')
+    wifiList.textContent = '';
+
+    act(btn, 'Suche Netze in der Nähe …', () => fetch('/wifiscan')
     .then(response => response.json())
     .then(data => {
-        spinner.innerHTML = '';
-        wifiList.innerHTML = '';
-        
-        if (data.networks && data.networks.length > 0) {
-            data.networks.sort((a, b) => b.rssi - a.rssi);
-            
-            data.networks.forEach(network => {
-                const item = document.createElement('button');
-                item.type = 'button';
-                item.className = 'wifi-item';
-                item.onclick = function() {
-                    document.getElementById('wifi-ssid').value = network.ssid;
-
-                    document.querySelectorAll('.wifi-item').forEach(el => {
-                        el.classList.remove('wifi-selected');
-                    });
-
-                    this.classList.add('wifi-selected');
-                };
-
-                const rssiStrength = network.rssi > -60 ? 'Stark' : (network.rssi > -80 ? 'Mittel' : 'Schwach');
-
-                // textContent statt innerHTML: SSIDs in Funkreichweite sind fremde Eingaben.
-                const nameDiv = document.createElement('div');
-                nameDiv.className = 'wifi-name';
-                nameDiv.textContent = network.ssid;
-
-                const signalDiv = document.createElement('div');
-                signalDiv.className = 'wifi-signal';
-                signalDiv.textContent = `${rssiStrength}, ${network.secure ? 'gesichert' : 'offen'}`;
-
-                item.appendChild(nameDiv);
-                item.appendChild(signalDiv);
-
-                wifiList.appendChild(item);
-            });
-        } else {
-            wifiList.innerHTML = '<p class="small">Kein Netz gefunden. Näher an den Router stellen und erneut suchen.</p>';
+        if (!data.networks || data.networks.length === 0) {
+            return ['err', 'Kein Netz gefunden. Näher an den Router stellen und erneut suchen.'];
         }
-    })
-    .catch(error => {
-        spinner.innerHTML = '';
-        console.error('Error scanning WiFi:', error);
-        wifiList.innerHTML = '';
-        const p = document.createElement('p');
-        p.className = 'small err-text';
-        p.textContent = 'Suche fehlgeschlagen: ' + error.message;
-        wifiList.appendChild(p);
-    });
+        data.networks.sort((a, b) => b.rssi - a.rssi);
+
+        data.networks.forEach(network => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'wifi-item';
+            item.onclick = function() {
+                document.getElementById('wifi-ssid').value = network.ssid;
+
+                document.querySelectorAll('.wifi-item').forEach(el => {
+                    el.classList.remove('wifi-selected');
+                });
+
+                this.classList.add('wifi-selected');
+            };
+
+            const rssiStrength = network.rssi > -60 ? 'Stark' : (network.rssi > -80 ? 'Mittel' : 'Schwach');
+
+            // textContent statt innerHTML: SSIDs in Funkreichweite sind fremde Eingaben.
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'wifi-name';
+            nameDiv.textContent = network.ssid;
+
+            const signalDiv = document.createElement('div');
+            signalDiv.className = 'wifi-signal';
+            signalDiv.textContent = `${rssiStrength}, ${network.secure ? 'gesichert' : 'offen'}`;
+
+            item.appendChild(nameDiv);
+            item.appendChild(signalDiv);
+
+            wifiList.appendChild(item);
+        });
+        return ['ok', data.networks.length === 1 ? '1 Netz gefunden' : data.networks.length + ' Netze gefunden'];
+    }));
 }
 
 function loadSystemInfo() {
@@ -780,8 +610,9 @@ function checkUpdateReady() {
     document.getElementById('update-btn').disabled = !(hasUi && hasFw);
 }
 
-function startFullUpdate() {
-    if (!confirm('Update starten? Zuerst UI, dann Firmware. Gerät startet danach neu.')) return;
+function startFullUpdate(btnEl) {
+    if (!sure(btnEl, 'Wirklich installieren?')) return;
+    say(btnEl, '');
 
     var uiFile = document.getElementById('ui-file').files[0];
     var fwFile = document.getElementById('fw-file').files[0];
@@ -983,8 +814,9 @@ function stopOnlineTicker() {
     }
 }
 
-function installOnlineUpdate() {
-    if (!confirm('Update jetzt installieren? Das Gerät startet danach neu.')) return;
+function installOnlineUpdate(btn) {
+    if (!sure(btn, 'Wirklich installieren?')) return;
+    say(btn, '');
 
     document.getElementById('online-update-actions').style.display = 'none';
     document.getElementById('online-update-progress').style.display = 'block';
