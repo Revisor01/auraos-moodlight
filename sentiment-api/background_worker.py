@@ -4,12 +4,17 @@
 import logging
 import time
 from threading import Thread, Event, Lock
-from datetime import datetime
+from datetime import datetime, timezone
+import analysefehler
+import feedabruf
 from database import get_database, get_cache
 from shared_config import get_sentiment_category
 from shared_config import CACHE_KEY_CURRENT, CACHE_KEY_CURRENT_LEGACY
 
 logger = logging.getLogger(__name__)
+
+# Vorübergehende Fehler sollen nicht ein volles Intervall die Lampe veralten lassen.
+WIEDERHOLUNG_NACH_FEHLER_S = 300
 
 
 def _invalidate_moodlight_cache():
@@ -21,6 +26,14 @@ def _invalidate_moodlight_cache():
     cache.delete_pattern("moodlight:trend")
     cache.delete_pattern("moodlight:stats")
     cache.delete_pattern("moodlight:feeds:trends:*")
+
+
+class _Fehlschlag(RuntimeError):
+    """Analyselauf ohne speicherbares Ergebnis, mit Grund aus analysefehler."""
+
+    def __init__(self, grund: str, meldung: str):
+        super().__init__(meldung)
+        self.grund = grund
 
 
 class SentimentUpdateWorker:
@@ -38,6 +51,8 @@ class SentimentUpdateWorker:
         self._wake_event = Event()
         # Verhindert parallele Analysen von Dashboard-Trigger und Worker (doppelte Kosten).
         self._update_lock = Lock()
+        # Für /api/health: ohne Grund sieht man von außen nur, dass die Analyse veraltet.
+        self.letzter_fehlschlag = None
 
     def start(self):
         """Starte Background Worker"""
@@ -83,63 +98,86 @@ class SentimentUpdateWorker:
         finally:
             self._update_lock.release()
 
+    def _fehlschlag(self, grund: str) -> str:
+        """Hält Zeit und Grund eines gescheiterten Analyselaufs fest."""
+        self.letzter_fehlschlag = {"time": datetime.now(timezone.utc).isoformat(), "reason": grund}
+        return grund
+
     def _do_trigger(self) -> dict:
         """Eigentliche Trigger-Logik, wird nur unter _update_lock aufgerufen."""
-        start = time.time()
         logger.info("=== Manueller Trigger: Starte Sentiment-Update ===")
+        try:
+            ergebnis = self._analysieren_und_speichern('manual_trigger')
+        except _Fehlschlag as f:
+            self._fehlschlag(f.grund)
+            raise RuntimeError(str(f)) from None
+        logger.info(f"=== Manueller Trigger abgeschlossen in {ergebnis['duration_seconds']:.2f}s ===")
+        return ergebnis
+
+    def _analysieren_und_speichern(self, worker_name: str) -> dict:
+        """Holt, analysiert und speichert eine Runde; wirft _Fehlschlag mit Grund, wenn nichts zu speichern ist."""
+        start = time.time()
 
         headlines = self._fetch_headlines()
         if not headlines:
-            raise RuntimeError("Keine Headlines von den Feeds erhalten")
+            raise _Fehlschlag(analysefehler.KEINE_SCHLAGZEILEN, "Keine Headlines von den Feeds erhalten")
+        logger.info(f"Headlines gesammelt: {len(headlines)}")
 
-        feed_count = len(get_database().get_active_feeds())
+        db = get_database()
+        feed_count = len(db.get_active_feeds())
 
-        # None = API-Fehler oder Teilparse (siehe analyze_sentiment_claude)
+        # None heißt API-Fehler oder Teilparse: ohne DB-Write überspringen, sonst würde 0.0 gespeichert.
+        analysefehler.merken(None)
         analysis_result = self.analyze_function(headlines)
         if analysis_result is None or 'total_sentiment' not in analysis_result:
-            raise RuntimeError("Analyse lieferte kein verwertbares Ergebnis (Anthropic API-Fehler oder Teilparse)")
+            raise _Fehlschlag(
+                analysefehler.letzter_grund() or analysefehler.SONSTIGES,
+                "Analyse lieferte kein verwertbares Ergebnis (Anthropic API-Fehler oder Teilparse)",
+            )
 
         sentiment_score = analysis_result['total_sentiment']
         stats = analysis_result.get('statistics', {})
         headlines_analyzed = stats.get('analyzed_count', len(headlines))
+        logger.info(f"Sentiment analysiert: {sentiment_score:.3f} ({headlines_analyzed} Headlines)")
 
-        db = get_database()
         category = get_sentiment_category(sentiment_score)
-        response_time_ms = int((time.time() - start) * 1000)
-
         sentiment_history_id = db.save_sentiment(
             sentiment_score=sentiment_score,
             category=category,
             headlines_analyzed=headlines_analyzed,
             source_count=feed_count,
-            api_response_time_ms=response_time_ms,
+            api_response_time_ms=int((time.time() - start) * 1000),
             metadata={
                 'sentiment_distribution': stats.get('sentiment_distribution', {}),
-                'worker': 'manual_trigger',
+                'worker': worker_name,
                 'timestamp': datetime.now().isoformat()
             }
         )
+        logger.info(f"Sentiment in DB gespeichert: {sentiment_score:.3f} (id={sentiment_history_id})")
 
-        # Headlines persistieren (Fehler bricht nicht ab)
+        # Der Score ist schon gespeichert; fehlende Einzel-Headlines sollen ihn nicht verwerfen.
         try:
             headline_results = analysis_result.get('results', [])
             if headline_results:
-                db.save_headlines(sentiment_history_id=sentiment_history_id, results=headline_results)
-        except Exception as e:
-            logger.error(f"Fehler beim Persistieren der Headlines (manueller Trigger): {e}")
+                saved_count = db.save_headlines(
+                    sentiment_history_id=sentiment_history_id,
+                    results=headline_results
+                )
+                logger.info(f"Headlines persistiert: {saved_count} Einträge")
+            else:
+                logger.warning("Keine Einzel-Headlines in analysis_result vorhanden")
+        except Exception as headline_err:
+            logger.error(f"Fehler beim Persistieren der Headlines (Sentiment bleibt gespeichert): {headline_err}")
 
-        # Alle gecachten Endpunkte invalidieren
         _invalidate_moodlight_cache()
-
-        elapsed = time.time() - start
-        logger.info(f"=== Manueller Trigger abgeschlossen in {elapsed:.2f}s ===")
+        logger.info("Cache invalidiert - nächster Request holt frische Daten")
 
         return {
             'sentiment_score': sentiment_score,
             'category': category,
             'headlines_analyzed': headlines_analyzed,
             'source_count': feed_count,
-            'duration_seconds': round(elapsed, 2)
+            'duration_seconds': round(time.time() - start, 2)
         }
 
     def _worker_loop(self):
@@ -159,147 +197,53 @@ class SentimentUpdateWorker:
                     deadline = time.time() + self.interval_seconds
                 continue  # Deadline noch nicht erreicht (oder neu gesetzt) — weiter warten
 
+            grund = None
             try:
                 with self.app.app_context():
-                    self._perform_update()
+                    grund = self._perform_update()
             except Exception as e:
                 logger.error(f"Fehler im Background Worker: {e}", exc_info=True)
+                grund = analysefehler.SONSTIGES
 
             if not self.running:
                 return
 
-            logger.info(f"Nächstes Update in {self.interval_seconds} Sekunden...")
+            abstand = self._naechster_abstand(grund)
+            logger.info(f"Nächstes Update in {abstand} Sekunden...")
             # Vor der Deadline leeren; ein reconfigure() während des Updates steht schon in interval_seconds.
             self._wake_event.clear()
-            deadline = time.time() + self.interval_seconds
+            deadline = time.time() + abstand
+
+    def _naechster_abstand(self, grund) -> float:
+        """Sekunden bis zum nächsten Lauf: kurz nach vorübergehenden Fehlern, sonst das Intervall."""
+        if grund in analysefehler.VORUEBERGEHEND:
+            return min(WIEDERHOLUNG_NACH_FEHLER_S, self.interval_seconds)
+        return self.interval_seconds
 
     def _perform_update(self):
-        """Führe Sentiment-Update durch."""
+        """Führe Sentiment-Update durch; gibt bei Fehlschlag den Grund zurück, sonst None."""
         if not self._update_lock.acquire(blocking=False):
             logger.warning("Periodisches Update übersprungen — es läuft bereits eine Analyse (manueller Trigger)")
-            return
+            return None
 
         try:
-            self._do_perform_update()
+            return self._do_perform_update()
         finally:
             self._update_lock.release()
 
     def _do_perform_update(self):
-        """Eigentliche Update-Logik, wird nur unter _update_lock aufgerufen."""
-        start_time = time.time()
+        """Eigentliche Update-Logik unter _update_lock; gibt bei Fehlschlag den Grund zurück, sonst None."""
         logger.info("=== Background Worker: Starte Sentiment-Update ===")
-
         try:
-            headlines = self._fetch_headlines()
-            feed_count = len(get_database().get_active_feeds())
-
-            if not headlines:
-                logger.warning("Keine Headlines gefunden - Update abgebrochen")
-                return
-
-            logger.info(f"Headlines gesammelt: {len(headlines)}")
-
-            # None heißt API-Fehler oder Teilparse: ohne DB-Write überspringen, sonst würde 0.0 gespeichert.
-            analysis_result = self.analyze_function(headlines)
-
-            if analysis_result is None or 'total_sentiment' not in analysis_result:
-                logger.warning(
-                    "Sentiment-Update übersprungen: Analyse lieferte kein verwertbares "
-                    "Ergebnis (Anthropic API-Fehler oder Teilparse) — kein DB-Write."
-                )
-                return
-
-            sentiment_score = analysis_result['total_sentiment']
-            stats = analysis_result.get('statistics', {})
-            headlines_analyzed = stats.get('analyzed_count', len(headlines))
-
-            logger.info(f"Sentiment analysiert: {sentiment_score:.3f} ({headlines_analyzed} Headlines)")
-
-            db = get_database()
-            category = get_sentiment_category(sentiment_score)
-
-            response_time_ms = int((time.time() - start_time) * 1000)
-
-            sentiment_history_id = db.save_sentiment(
-                sentiment_score=sentiment_score,
-                category=category,
-                headlines_analyzed=headlines_analyzed,
-                source_count=feed_count,
-                api_response_time_ms=response_time_ms,
-                metadata={
-                    'sentiment_distribution': stats.get('sentiment_distribution', {}),
-                    'worker': 'background',
-                    'timestamp': datetime.now().isoformat()
-                }
-            )
-
-            logger.info(f"Sentiment in DB gespeichert: {sentiment_score:.3f} (id={sentiment_history_id})")
-
-            # Headlines persistieren; ein Fehler bricht das Update nicht ab
-            try:
-                headline_results = analysis_result.get('results', [])
-                if headline_results:
-                    saved_count = db.save_headlines(
-                        sentiment_history_id=sentiment_history_id,
-                        results=headline_results
-                    )
-                    logger.info(f"Headlines persistiert: {saved_count} Einträge")
-                else:
-                    logger.warning("Keine Einzel-Headlines in analysis_result vorhanden")
-            except Exception as headline_err:
-                logger.error(f"Fehler beim Persistieren der Headlines (Sentiment bleibt gespeichert): {headline_err}")
-
-            # Redis-Cache invalidieren: aktiver Key, Legacy-Key und Pattern
-            _invalidate_moodlight_cache()
-            logger.info("Cache invalidiert - nächster Request holt frische Daten")
-
-            elapsed = time.time() - start_time
-            logger.info(f"=== Update abgeschlossen in {elapsed:.2f}s ===")
-
+            ergebnis = self._analysieren_und_speichern('background')
+        except _Fehlschlag as f:
+            logger.warning(f"Sentiment-Update übersprungen ({f.grund}): {f} — kein DB-Write.")
+            return self._fehlschlag(f.grund)
         except Exception as e:
             logger.error(f"Fehler beim Sentiment-Update: {e}", exc_info=True)
-
-    @staticmethod
-    def _fetch_single_feed(feed_row: dict, num_headlines_per_source: int) -> tuple:
-        """Holt Headlines von einem einzelnen Feed, ausgelagert für den ThreadPoolExecutor."""
-        import feedparser
-        import requests
-
-        source = feed_row['name']
-        url = feed_row['url']
-        entries = []
-        try:
-            try:
-                response = requests.get(url, timeout=10, headers={'User-Agent': 'WorldMoodAnalyzer/2.0'})
-                response.raise_for_status()
-                feed = feedparser.parse(response.content)
-            except requests.exceptions.Timeout:
-                logger.warning(f"Timeout bei {source}")
-                return (feed_row, entries, False)
-            except requests.exceptions.RequestException as e:
-                logger.warning(f"Fehler beim Abrufen von {source}: {e}")
-                return (feed_row, entries, False)
-
-            if feed.bozo and isinstance(feed.bozo_exception, Exception):
-                logger.warning(f"Feed-Fehler bei {source}: {feed.bozo_exception}")
-                return (feed_row, entries, False)
-
-            count = 0
-            if feed.entries:
-                for entry in feed.entries:
-                    if count >= num_headlines_per_source:
-                        break
-                    link = getattr(entry, 'link', None)
-                    title = getattr(entry, 'title', None)
-                    if title and title.strip():
-                        entries.append((title.strip(), link))
-                        count += 1
-
-            return (feed_row, entries, True)
-
-        except Exception as e:
-            logger.error(f"Fehler bei {source}: {e}")
-            return (feed_row, entries, False)
+            return self._fehlschlag(analysefehler.SONSTIGES)
+        logger.info(f"=== Update abgeschlossen in {ergebnis['duration_seconds']:.2f}s ===")
+        return None
 
     def _fetch_headlines(self):
         """Hole Headlines von RSS-Feeds (aus PostgreSQL-Datenbank)."""
@@ -319,11 +263,13 @@ class SentimentUpdateWorker:
         with ThreadPoolExecutor(max_workers=6) as executor:
             # map() hält die Reihenfolge der Feeds.
             results = executor.map(
-                lambda f: self._fetch_single_feed(f, num_headlines_per_source),
+                lambda f: feedabruf.schlagzeilen_holen(f['name'], f['url'], num_headlines_per_source,
+                                                       'WorldMoodAnalyzer/2.0'),
                 feeds
             )
 
-            for feed_row, entries, success in results:
+            for feed_row, (entries, grund) in zip(feeds, results):
+                success = grund is None
                 feed_id = feed_row['id']
                 source = feed_row['name']
                 for headline_text, link in entries:

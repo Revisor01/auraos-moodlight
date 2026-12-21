@@ -4,20 +4,21 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 from datetime import timedelta
 from typing import Optional
-import feedparser
-import requests
 import logging
 from collections import Counter
-import ipaddress
 import os
 import re
 import math
 import time
 import threading
-import anthropic
-from anthropic import Anthropic, APIConnectionError, RateLimitError, APIStatusError
+from anthropic import APIConnectionError, RateLimitError, APIStatusError
 from shared_config import get_sentiment_category
+import analysefehler
+import feedabruf
+import laufzeit
 from moodlight_extensions import api_login_required
+from sicherheitsheader import registriere_sicherheitsheader
+from client_ip import ermittle_client_ip
 
 app = Flask(__name__)
 
@@ -31,6 +32,7 @@ app.permanent_session_lifetime = timedelta(hours=24)
 app.config['SESSION_COOKIE_SECURE'] = True
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+registriere_sicherheitsheader(app)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -91,8 +93,8 @@ def load_settings_from_db():
 
 # --- Admin-Passwort und API-Keys aus DB laden (Env-Variablen als Fallback) ---
 _startup_settings = load_settings_from_db()
-_admin_password_hash = _startup_settings['admin_password_hash']
-if not _admin_password_hash:
+laufzeit.admin_password_hash_setzen(_startup_settings['admin_password_hash'])
+if not laufzeit.admin_password_hash():
     logging.warning("ADMIN_PASSWORD nicht gesetzt (weder DB noch Env) — Login deaktiviert!")
 
 DEFAULT_HEADLINES_PER_SOURCE_MAIN = 2
@@ -102,10 +104,9 @@ DEFAULT_HEADLINES_FROM_ENV = _startup_settings['headlines_per_source']
 
 # --- Anthropic Client initialisieren ---
 anthropic_api_key = _startup_settings['anthropic_api_key']
-anthropic_client = None
 if anthropic_api_key:
     try:
-        anthropic_client = Anthropic(api_key=anthropic_api_key, timeout=45.0)
+        laufzeit.anthropic_client_setzen(anthropic_api_key)
         logging.info("Anthropic Client erfolgreich initialisiert.")
     except Exception as e:
         logging.error(f"Fehler bei der Initialisierung des Anthropic Clients: {e}")
@@ -132,8 +133,11 @@ SENTIMENT_MODEL = "claude-haiku-5-5"
 
 def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
     """Analysiert Headlines per Anthropic API."""
+    analysefehler.merken(None)
+    anthropic_client = laufzeit.anthropic_client()
     if not anthropic_client:
         logging.error("Anthropic Client nicht verfügbar in analyze_sentiment_claude.")
+        analysefehler.merken(analysefehler.AUTH)
         return None
     if not headlines_batch:
         return []
@@ -189,7 +193,8 @@ def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
 
         lines = raw_response_content.split('\n')
         score_pattern = re.compile(r"^\s*(\d+):\s*([-+]?\d*\.?\d+)\s*$")
-        parsed_count = 0
+        parsed_indices = set()
+        doppelt = False
         for line in lines:
             match = score_pattern.match(line)
             if match:
@@ -197,8 +202,12 @@ def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
                     index = int(match.group(1)) - 1
                     score = float(match.group(2))
                     if 0 <= index < len(scores):
+                        # Eine doppelte Nummer kann eine fehlende verdecken, deren Score sonst still 0.0 bliebe.
+                        if index in parsed_indices:
+                            doppelt = True
+                            logging.warning(f"Score für Nummer {index+1} mehrfach geliefert. Zeile: '{line}'")
                         scores[index] = max(-1.0, min(1.0, score))
-                        parsed_count += 1
+                        parsed_indices.add(index)
                         logging.debug(f"  Geparster Score für Index {index}: {scores[index]}")
                     else:
                         logging.warning(f"Geparster Index {index+1} außerhalb des Bereichs ({len(scores)} Headlines). Zeile: '{line}'")
@@ -207,33 +216,47 @@ def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
             elif line.strip():
                 logging.warning(f"Unerwartetes Format in Antwortzeile von Anthropic: '{line}'")
 
-        logging.info(f"Erfolgreich {parsed_count} Scores aus der Anthropic-Antwort geparst.")
-        if parsed_count != len(headlines_batch):
+        logging.info(f"Erfolgreich {len(parsed_indices)} Scores aus der Anthropic-Antwort geparst.")
+        if doppelt or len(parsed_indices) != len(headlines_batch):
             # Teilparse verwerfen, statt fehlende Scores still auf 0.0 zu lassen.
             logging.warning(
                 f"Nicht alle Scores geparst! Erwartet: {len(headlines_batch)}, "
-                f"Geparsed: {parsed_count}. Analyse-Zyklus wird verworfen."
+                f"Geparsed: {len(parsed_indices)}, doppelte Nummern: {doppelt}. Analyse-Zyklus wird verworfen."
             )
+            analysefehler.merken(analysefehler.ANTWORT_UNVOLLSTAENDIG)
             return None
 
         return scores
 
     except APIConnectionError as e:
         logging.error(f"Anthropic API nicht erreichbar: {e}")
+        analysefehler.merken(analysefehler.VERBINDUNG)
         return None
     except RateLimitError as e:
         logging.error(f"Anthropic Rate-Limit erreicht: {e}")
+        analysefehler.merken(analysefehler.RATE_LIMIT)
         return None
     except APIStatusError as e:
-        # Body mitloggen, sonst bleibt die Fehlerursache unsichtbar.
         try:
             response_body = e.response.text
         except Exception:
             response_body = str(e.response)
-        logging.error(f"Anthropic API Fehler {e.status_code}: {response_body}")
+        status_code = getattr(e, 'status_code', None)
+        grund = analysefehler.grund_aus_status(status_code, f"{response_body} {getattr(e, 'message', '')}")
+        analysefehler.merken(grund)
+        if grund == analysefehler.GUTHABEN:
+            logging.error("Anthropic-Guthaben aufgebraucht: keine Analysen, bis das Konto aufgeladen ist.")
+            logging.debug(f"Anthropic API Fehler {status_code}: {response_body}")
+        elif grund == analysefehler.AUTH:
+            logging.error(f"Anthropic lehnt den API-Schlüssel ab ({status_code}): keine Analysen, bis er ersetzt ist.")
+            logging.debug(f"Anthropic API Fehler {status_code}: {response_body}")
+        else:
+            # Body mitloggen, sonst bleibt die Fehlerursache unsichtbar.
+            logging.error(f"Anthropic API Fehler {status_code}: {response_body}")
         return None
     except Exception as e:
         logging.error(f"Unerwarteter Fehler bei der Anthropic Analyse: {e}")
+        analysefehler.merken(analysefehler.SONSTIGES)
         return None
 
 # --- Haupt-Analysefunktion ---
@@ -356,6 +379,20 @@ def get_headlines_per_source(route_default: int) -> int:
 def index():
     return redirect(url_for('dashboard'))
 
+@app.route('/api/live')
+def live_check():
+  """Erreichbarkeit für Container-Healthcheck und Deploy-Prüfung, ohne Alter der Analyse."""
+  # Eine veraltete Analyse darf die API nicht aus dem Routing nehmen; das meldet /api/health.
+  try:
+    from database import get_database
+    erreichbar = get_database().ping()
+  except Exception as e:
+    logging.error(f"Live-Check: Datenbank nicht erreichbar: {e}")
+    erreichbar = False
+  if erreichbar:
+    return jsonify({"status": "ok"}), 200
+  return jsonify({"status": "unavailable"}), 503
+
 @app.route('/api/health')
 def health_check():
   """Health-Check Endpoint mit Datenbank-Verbindungstest."""
@@ -385,22 +422,25 @@ def health_check():
     health["status"] = "unhealthy"
 
   # Nur Verbindung und Schlüssel zu prüfen übersieht einen Worker, der still keine Analysen mehr schreibt.
+  from background_worker import get_background_worker
+  worker = get_background_worker()
   try:
-    from background_worker import get_background_worker
     from gesundheit import analyse_frische
-    worker = get_background_worker()
     intervall = worker.interval_seconds if worker else 1800
     letzte = get_database().get_latest_sentiment()
     frische = analyse_frische(letzte.get("timestamp") if letzte else None, intervall)
   except Exception as e:
     logging.error(f"Health-Check: letzte Analyse nicht lesbar: {e}", exc_info=True)
     frische = {"status": "unhealthy", "error": "letzte Analyse nicht lesbar"}
+  # Nur Zeit und eigener Grund, kein Fehlertext des Anbieters.
+  frische["last_error"] = dict(worker.letzter_fehlschlag) if worker and worker.letzter_fehlschlag else None
   health["checks"]["analysis"] = frische
   if frische["status"] == "unhealthy":
     health["status"] = "unhealthy"
   elif frische["status"] == "degraded" and health["status"] == "healthy":
     health["status"] = "degraded"
 
+  anthropic_client = laufzeit.anthropic_client()
   health["checks"]["anthropic"] = {
     "status": "healthy" if anthropic_client else "unhealthy",
     "available": anthropic_client is not None
@@ -412,47 +452,18 @@ def health_check():
   return jsonify(health), status_code
 
 def _fetch_single_feed_for_news(source: str, url: str, num_headlines_per_source: int) -> tuple:
-    """Holt Headlines von einem einzelnen Feed, ausgelagert für den ThreadPoolExecutor."""
-    entries = []
-    try:
-        try:
-            response = requests.get(url, timeout=10, headers={'User-Agent': 'WorldMoodAnalyzer/1.0'})
-            response.raise_for_status()
-            feed = feedparser.parse(response.content)
-        except requests.exceptions.Timeout:
-            logging.warning(f"Überspringe Feed von {source} wegen Timeout (10s).")
-            return (source, entries, "Timeout", None)
-        except requests.exceptions.RequestException as e:
-            logging.warning(f"Fehler beim Abrufen von {source}: {e}")
-            return (source, entries, "Abruffehler", None)
-
-        if feed.bozo and isinstance(feed.bozo_exception, Exception):
-            logging.warning(f"Überspringe fehlerhaften Feed (bozo) von {source}: {feed.bozo_exception}")
-            return (source, entries, "Formatfehler", None)
-
-        count = 0
-        if feed.entries:
-            for entry in feed.entries:
-                if count >= num_headlines_per_source:
-                    break
-                link = getattr(entry, 'link', None)
-                title = getattr(entry, 'title', None)
-                if title and title.strip():
-                    entries.append((title.strip(), link))
-                    count += 1
-
-        return (source, entries, None, None)
-
-    except Exception as e:
-        logging.error(f"Fehler beim Abrufen/Parsen des Feeds von {source}: {e}", exc_info=True)
-        return (source, entries, None, f"Fehler bei {source}")
+    """Holt Headlines von einem Feed in der Form (Quelle, Einträge, Überspringgrund, Fehler) für /api/news."""
+    entries, grund = feedabruf.schlagzeilen_holen(source, url, num_headlines_per_source, 'WorldMoodAnalyzer/1.0')
+    if grund == feedabruf.FEHLER:
+        return (source, [], None, f"Fehler bei {source}")
+    return (source, entries, grund, None)
 
 
 # --- Flask-Routen ---
 @app.route('/api/news', methods=['GET'])
 @api_login_required
 def get_news():
-    if not anthropic_client: return jsonify({"status": "error", "message": "Sentiment-Analyse-Dienst nicht bereit (Anthropic Problem)."}), 503
+    if not laufzeit.anthropic_client(): return jsonify({"status": "error", "message": "Sentiment-Analyse-Dienst nicht bereit (Anthropic Problem)."}), 503
 
     # RSS-Feeds aus der DB
     from database import get_database
@@ -577,14 +588,8 @@ _LOGIN_LOCKOUT_SECONDS = 60
 _LOGIN_MAX_TRACKED_IPS = 1000
 
 
-# Der vorgeschaltete Proxy überschreibt X-Real-IP; remote_addr ist für alle Clients dieselbe Proxy-Adresse.
 def _client_ip() -> str:
-    real = (request.headers.get('X-Real-IP') or '').strip()
-    try:
-        ipaddress.ip_address(real)
-        return real
-    except ValueError:
-        return request.remote_addr or 'unknown'
+    return ermittle_client_ip(request)
 
 
 def _login_rate_limit_check(ip: str):
@@ -633,7 +638,8 @@ def login_page():
             return render_template('login.html', error=error), 429
 
         password = request.form.get('password', '')
-        if _admin_password_hash and check_password_hash(_admin_password_hash, password):
+        password_hash = laufzeit.admin_password_hash()
+        if password_hash and check_password_hash(password_hash, password):
             _login_rate_limit_reset(client_ip)
             session['authenticated'] = True
             session.permanent = True
@@ -695,7 +701,7 @@ if __name__ == '__main__':
 
     is_debug_mode = os.environ.get('FLASK_ENV') == 'development'
     logging.info(f"Starte Flask App im {'Debug' if is_debug_mode else 'Production'} Modus (Claude Haiku + PostgreSQL + Redis)...")
-    if not anthropic_client:
+    if not laufzeit.anthropic_client():
         logging.warning("!!! Anthropic Client konnte nicht initialisiert werden (fehlender API Key?). API wird Fehler zurückgeben. !!!")
 
     app.run(host='0.0.0.0', port=6237, debug=is_debug_mode)

@@ -551,6 +551,16 @@ class Database:
             logger.error(f"Fehler bei get_feed_trends(days={days}): {e}")
             return []
 
+    def ping(self) -> bool:
+        """Prüft mit SELECT 1, ob die Datenbank antwortet."""
+        try:
+            with self.get_cursor() as cur:
+                cur.execute("SELECT 1;")
+                return cur.fetchone()[0] == 1
+        except Exception as e:
+            logger.error(f"Datenbank antwortet nicht: {e}")
+            return False
+
     def check_connection_health(self) -> Dict[str, Any]:
         """Prüfe Gesundheit der Datenbankverbindung."""
         health = {
