@@ -42,18 +42,10 @@ void initDHT() {
     debug(String(F("DHT22 initialisiert auf Pin ")) + String(appState.dhtPin) + F(" (mit internem Pull-Up)"));
 }
 
-// === Map Sentiment Score (-1 bis +1) zu LED Index (0-4) ===
+// Nur für Backends ohne led_index; Schwellen in sentiment_fallback_logic.h.
 int mapSentimentToLED(float sentimentScore)
 {
-    if (sentimentScore >= 0.20)
-        return 4; // sehr positiv
-    if (sentimentScore >= 0.10)
-        return 3; // positiv
-    if (sentimentScore >= -0.20)
-        return 2; // neutral
-    if (sentimentScore >= -0.50)
-        return 1; // negativ
-    return 0;     // sehr negativ
+    return sentimentLedIndexFromScore(sentimentScore);
 }
 
 // sentimentCategory erst hier nach dem Altwert-Vergleich setzen, sonst ist er immer false.

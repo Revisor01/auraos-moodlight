@@ -89,6 +89,30 @@ void test_ausfall_ohne_je_einen_wert_zeigt_neutral() {
     TEST_ASSERT_TRUE(outageShowsNeutral(false));
 }
 
+// --- sentimentLedIndexFromScore (nur ohne led_index vom Backend) ---
+
+void test_schwellen_wie_im_backend() {
+    // Backend: >=0.30 sehr positiv, >=0.10 positiv, >=-0.20 neutral, >=-0.50 negativ
+    TEST_ASSERT_EQUAL_INT(4, sentimentLedIndexFromScore(0.30f));
+    TEST_ASSERT_EQUAL_INT(3, sentimentLedIndexFromScore(0.10f));
+    TEST_ASSERT_EQUAL_INT(2, sentimentLedIndexFromScore(-0.20f));
+    TEST_ASSERT_EQUAL_INT(1, sentimentLedIndexFromScore(-0.50f));
+    TEST_ASSERT_EQUAL_INT(0, sentimentLedIndexFromScore(-0.51f));
+}
+
+void test_score_0_25_ist_positiv_nicht_sehr_positiv() {
+    // Backend: "sehr positiv" erst ab 0.30
+    TEST_ASSERT_EQUAL_INT(3, sentimentLedIndexFromScore(0.25f));
+    TEST_ASSERT_EQUAL_INT(3, sentimentLedIndexFromScore(0.20f));
+    TEST_ASSERT_EQUAL_INT(3, sentimentLedIndexFromScore(0.29f));
+}
+
+void test_raender_des_wertebereichs() {
+    TEST_ASSERT_EQUAL_INT(4, sentimentLedIndexFromScore(1.0f));
+    TEST_ASSERT_EQUAL_INT(0, sentimentLedIndexFromScore(-1.0f));
+    TEST_ASSERT_EQUAL_INT(2, sentimentLedIndexFromScore(0.0f));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_erster_fehlschlag_wartet_eine_minute_nicht_das_intervall);
@@ -105,5 +129,8 @@ int main(int, char **) {
     RUN_TEST(test_millis_ueberlauf_ist_kein_falscher_ausfall);
     RUN_TEST(test_ausfall_mit_echtem_wert_haelt_die_farbe);
     RUN_TEST(test_ausfall_ohne_je_einen_wert_zeigt_neutral);
+    RUN_TEST(test_schwellen_wie_im_backend);
+    RUN_TEST(test_score_0_25_ist_positiv_nicht_sehr_positiv);
+    RUN_TEST(test_raender_des_wertebereichs);
     return UNITY_END();
 }

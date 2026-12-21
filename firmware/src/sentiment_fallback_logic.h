@@ -31,3 +31,12 @@ inline bool sentimentOutageDetected(int consecutiveFailures, int maxFailures,
 inline bool outageShowsNeutral(bool hadRealValue) {
     return !hadRealValue;
 }
+
+// Schwellen wie get_sentiment_category() im Backend; float-Literale, damit -0.20f als neutral zählt.
+inline int sentimentLedIndexFromScore(float score) {
+    if (score >= 0.30f) return 4;
+    if (score >= 0.10f) return 3;
+    if (score >= -0.20f) return 2;
+    if (score >= -0.50f) return 1;
+    return 0;
+}
