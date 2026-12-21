@@ -29,6 +29,9 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   (bestanden nur für v9.12 und v9.14)
 
 ### Geändert
+- Die Verwaltung des Analyse-Backends hat am Handy ein Menü hinter einem Knopf oben
+  rechts statt einer quer scrollenden Leiste; die Kopfzeile bleibt beim Scrollen stehen.
+- Feeds und Trends erscheinen am Handy als Liste statt als breite Tabelle.
 - Die Projektseite kommt ohne lila Akzente, Farbnebel und Farbverläufe aus: Farbe zeigt nur noch, was die Lampe gerade leuchtet, und die Stimmungsskalen bestehen aus fünf getrennten Stufen.
 - Einstellungen und Übersicht melden Speichern, Testen und Suchen direkt am Knopf
   statt in Browser-Fenstern. Neustart, Zurücksetzen und Updates werden mit einem
@@ -70,6 +73,12 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   „öfter hell" — im Hero und im `<title>`. „Hell" war eine Lichtmetapher, gemessen
   wird aber Stimmung. Die Meta-Description behält „hell", dort geht es wörtlich um
   die Farbe der Lampe
+
+### Behoben
+- Lange Schlagzeilen, Feed-Adressen und Firmware-Hinweise brechen in der Verwaltung
+  am Handy um, statt die Seite seitlich verschiebbar zu machen.
+- Kann die Verwaltung Feeds, Schlagzeilen oder Einstellungen nicht laden, sagt sie
+  das, statt eine leere Liste zu zeigen.
 
 ### Entfernt
 - `releases/v9.2/AuraOS-9.2.tgz` und `releases/v9.12/RELEASE-NOTES.md` aus dem
