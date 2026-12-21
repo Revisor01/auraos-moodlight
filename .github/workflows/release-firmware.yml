@@ -103,6 +103,33 @@ jobs:
 
           ls -lh "$OUT"
 
+      # Ohne Signatur nimmt keine Lampe ab dieser Firmware das Update an, deshalb Abbruch statt unsigniertem Release.
+      - name: Firmware signieren und pruefen
+        env:
+          FIRMWARE_SIGNING_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIRMWARE_SIGNING_KEY:-}" ]; then
+            echo "::error::Secret FIRMWARE_SIGNING_KEY fehlt. Ohne Signatur installieren die Lampen das Update nicht; Release abgebrochen."
+            exit 1
+          fi
+
+          PUB="firmware/signing/firmware-signing-public.pem"
+          sed -n 's/^ *"\(.*\)\\n";\{0,1\}$/\1/p' firmware/src/firmware_signing_key.h \
+            | diff -q - "$PUB" > /dev/null \
+            || { echo "::error::Schluessel in firmware_signing_key.h passt nicht zu $PUB"; exit 1; }
+
+          KEY_FILE="$(mktemp -p "$RUNNER_TEMP")"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$FIRMWARE_SIGNING_KEY" > "$KEY_FILE"
+
+          BIN="release-artifacts/Firmware-${VERSION}-AuraOS.bin"
+          openssl dgst -sha256 -sign "$KEY_FILE" -out "$BIN.sig" "$BIN"
+          openssl dgst -sha256 -verify "$PUB" -signature "$BIN.sig" "$BIN" \
+            || { echo "::error::Signatur passt nicht zum oeffentlichen Schluessel im Repo (falsches Secret?)"; exit 1; }
+          ls -l "$BIN.sig"
+
       - name: Release-Notes aus dem CHANGELOG schneiden
         id: notes
         run: |
@@ -129,6 +156,7 @@ jobs:
           body_path: release-notes.md
           files: |
             release-artifacts/Firmware-${{ steps.version.outputs.version }}-AuraOS.bin
+            release-artifacts/Firmware-${{ steps.version.outputs.version }}-AuraOS.bin.sig
             release-artifacts/UI-${{ steps.version.outputs.version }}-AuraOS.tgz
 
       # Geräte erreichen GitHub nicht und laden vom Spiegel; ausgeliefert wird erst nach Freigabe im Admin.

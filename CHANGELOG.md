@@ -14,6 +14,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 ## [Unreleased]
 
 ### Hinzugefügt
+- Der Admin-Bereich zeigt bei jeder gespiegelten Firmware, ob sie signiert ist.
 - Der Statusendpunkt der Stimmungs-API meldet einen Fehler, wenn seit drei
   Aktualisierungen keine neue Analyse gespeichert wurde; der Server erkennt
   eine stehengebliebene Analyse damit selbst.
@@ -82,6 +83,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 - Ohne Farbstufe vom Stimmungsdienst ordnet die Lampe den Wert nach denselben Grenzen ein wie der Dienst; ein Wert zwischen 0,20 und 0,30 gilt jetzt als „positiv“, nicht als „sehr positiv“.
 
 ### Sicherheit
+- Die Lampe installiert über das Online-Update nur noch Firmware, die vom Projekt signiert ist. Der Upload von Hand über die Einstellungen bleibt als Rettungsweg ohne Signatur möglich.
 - Findet die eingerichtete Lampe nach dem Einschalten ihr WLAN nicht, etwa weil der Router nach einem Stromausfall noch startet, öffnet sie nicht mehr sofort ihr offenes Einrichtungsnetz, sondern versucht es weiter und öffnet es erst nach 15 Minuten ohne jede Verbindung.
 - Die Lampe nimmt Befehle wie Neustart, Werksreset, Farbwechsel oder Firmware-Upload nicht mehr von fremden Webseiten an, die im Browser eines Geräts im selben Netz geöffnet sind; die eigene Oberfläche, curl und Automationen funktionieren weiter.
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.

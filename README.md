@@ -95,7 +95,12 @@ werden:
 
 Was sich wann geändert hat, steht in [CHANGELOG.md](CHANGELOG.md). Die
 [Releases](https://github.com/Revisor01/auraos-moodlight/releases) tragen je
-Version die fertige Firmware und Weboberfläche.
+Version die fertige Firmware und Weboberfläche. Die Release-CI signiert die Firmware
+und braucht dafür das Repository-Secret `FIRMWARE_SIGNING_KEY` (privater
+ECDSA-P-256-Schlüssel als PEM, Gegenstück zu
+`firmware/signing/firmware-signing-public.pem`); fehlt es, bricht der Lauf ab.
+Online installiert die Lampe nur signierte Firmware, der Upload von Hand
+bleibt ohne Signatur möglich.
 
 ## Selbst betreiben
 

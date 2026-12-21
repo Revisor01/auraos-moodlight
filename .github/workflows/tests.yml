@@ -38,6 +38,11 @@ jobs:
           FIRMWARE_MIRROR_DIR: ${{ runner.temp }}/firmware
         run: python -m unittest discover -s tests -v
 
+      - name: Signaturschluessel der Firmware abgleichen
+        run: |
+          sed -n 's/^ *"\(.*\)\\n";\{0,1\}$/\1/p' firmware/src/firmware_signing_key.h \
+            | diff - firmware/signing/firmware-signing-public.pem
+
       - name: Dashboard-Skripte testen
         working-directory: sentiment-api
         run: node --test tests/js/html-sicher.test.js
