@@ -324,6 +324,7 @@
     </section>
   </main>
 
+  <script src="{{ url_for('static', filename='js/html-sicher.js') }}"></script>
   <script>
     const API = '/api/moodlight/feeds';
 
@@ -339,12 +340,6 @@
     function setLoading(state) {
       document.getElementById('loadingMsg').hidden = !state;
       document.getElementById('tableWrapper').style.opacity = state ? '0.5' : '1';
-    }
-
-    function escapeHtml(str) {
-      const d = document.createElement('div');
-      d.appendChild(document.createTextNode(str || ''));
-      return d.innerHTML;
     }
 
     function truncateUrl(url) {
@@ -368,10 +363,10 @@
           tr.dataset.id = feed.id;
           tr.innerHTML =
             '<td>' + escapeHtml(feed.name) + '</td>' +
-            '<td><a href="' + escapeHtml(feed.url) + '" target="_blank" rel="noopener">' + escapeHtml(truncateUrl(feed.url)) + '</a></td>' +
+            '<td>' + htmlLink(feed.url, truncateUrl(feed.url || '')) + '</td>' +
             '<td>' + formatDate(feed.last_fetched_at) + '</td>' +
-            '<td class="' + (feed.error_count > 0 ? 'error-count' : '') + '">' + feed.error_count + '</td>' +
-            '<td><button class="btn-delete" data-id="' + feed.id + '" data-name="' + escapeHtml(feed.name) + '">Loeschen</button></td>';
+            '<td class="' + (feed.error_count > 0 ? 'error-count' : '') + '">' + escapeHtml(feed.error_count) + '</td>' +
+            '<td><button class="btn-delete" data-id="' + escapeHtml(feed.id) + '" data-name="' + escapeHtml(feed.name) + '">Loeschen</button></td>';
           tbody.appendChild(tr);
         });
 

@@ -1260,6 +1260,7 @@
 
 </main>
 
+<script src="{{ url_for('static', filename='js/html-sicher.js') }}"></script>
 <script>
 // ===== TAB-NAVIGATION =====
 var overviewLoaded  = false;
@@ -1285,12 +1286,6 @@ document.querySelectorAll('.tab-btn').forEach(function(btn) {
 });
 
 // ===== HILFSFUNKTIONEN =====
-function escapeHtml(str) {
-  var d = document.createElement('div');
-  d.appendChild(document.createTextNode(str || ''));
-  return d.innerHTML;
-}
-
 function formatDate(iso) {
   if (!iso) return '—';
   var d = new Date(iso);
@@ -1498,9 +1493,7 @@ async function loadHeadlines() {
       var item = document.createElement('div');
       item.className = 'headline-item';
 
-      var textHtml = h.link
-        ? '<a href="' + escapeHtml(h.link) + '" target="_blank" rel="noopener">' + escapeHtml(h.headline) + '</a>'
-        : escapeHtml(h.headline);
+      var textHtml = htmlLink(h.link, h.headline);
 
       var feedBadge = h.feed_name
         ? '<span class="feed-badge">' + escapeHtml(h.feed_name) + '</span>'
@@ -1548,11 +1541,10 @@ async function loadFeeds() {
       tr.dataset.id = feed.id;
       tr.innerHTML =
         '<td>' + escapeHtml(feed.name) + '</td>' +
-        '<td><a href="' + escapeHtml(feed.url) + '" target="_blank" rel="noopener">' +
-          escapeHtml(truncateUrl(feed.url)) + '</a></td>' +
+        '<td>' + htmlLink(feed.url, truncateUrl(feed.url || '')) + '</td>' +
         '<td>' + formatDate(feed.last_fetched_at) + '</td>' +
-        '<td class="' + (feed.error_count > 0 ? 'error-count' : '') + '">' + feed.error_count + '</td>' +
-        '<td><button class="btn-delete" data-id="' + feed.id +
+        '<td class="' + (feed.error_count > 0 ? 'error-count' : '') + '">' + escapeHtml(feed.error_count) + '</td>' +
+        '<td><button class="btn-delete" data-id="' + escapeHtml(feed.id) +
           '" data-name="' + escapeHtml(feed.name) + '">Löschen</button></td>';
       tbody.appendChild(tr);
     });
@@ -1901,7 +1893,7 @@ async function loadFeedTrends(days) {
       rows += '<div class="rank-bar-fill" style="width:' + barWidth + ';background:' + barColor + '"></div>';
       rows += '</div></td>';
       rows += '<td class="rank-score ' + cls + '">' + scoreStr + '</td>';
-      rows += '<td class="rank-count">' + count + ' Schlagz.</td>';
+      rows += '<td class="rank-count">' + escapeHtml(count) + ' Schlagz.</td>';
       rows += '</tr>';
     });
 
@@ -1963,13 +1955,13 @@ async function loadFirmwareVersions() {
       const badge = isReleased
         ? '<span class="feed-badge" style="background:#2d7d46">freigegeben</span>'
         : '<span class="feed-badge">nur gespiegelt</span>';
-      const notes = v.release_url
-        ? ' · <a href="' + escapeHtml(v.release_url) + '" target="_blank" rel="noopener">Notes</a>'
+      const notes = sichereUrl(v.release_url)
+        ? ' · ' + htmlLink(v.release_url, 'Notes')
         : '';
+      // Version als data-Attribut statt im onclick-Text: dort würde &#39; wieder zum JS-Anführungszeichen.
       const button = isReleased
-        ? '<button class="btn-edit-key" onclick="setFirmwareRelease(null)">Zurückziehen</button>'
-        : '<button class="btn-save" onclick="setFirmwareRelease(\'' +
-          escapeHtml(v.version) + '\')">Freigeben</button>';
+        ? '<button class="btn-edit-key" data-firmware-release="">Zurückziehen</button>'
+        : '<button class="btn-save" data-firmware-release="' + escapeHtml(v.version) + '">Freigeben</button>';
 
       return '<div style="display:flex;align-items:center;gap:12px;padding:10px 0;' +
              'border-bottom:1px solid rgba(128,128,128,.2)">' +
@@ -1980,6 +1972,12 @@ async function loadFirmwareVersions() {
                button +
              '</div>';
     }).join('');
+
+    listEl.querySelectorAll('[data-firmware-release]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        setFirmwareRelease(btn.dataset.firmwareRelease || null);
+      });
+    });
 
   } catch (e) {
     listEl.innerHTML = '<span class="hint">Netzwerkfehler beim Laden der Firmware-Liste.</span>';

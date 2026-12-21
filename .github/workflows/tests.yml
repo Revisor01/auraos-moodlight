@@ -1,6 +1,6 @@
 name: Tests
 
-# Sentiment-API ohne Datenbank, Firmware-Lichtlogik nativ ohne ESP32.
+# Sentiment-API ohne Datenbank, Dashboard-Skripte mit Node, Firmware-Lichtlogik nativ ohne ESP32.
 
 on:
   pull_request:
@@ -37,6 +37,10 @@ jobs:
         env:
           FIRMWARE_MIRROR_DIR: ${{ runner.temp }}/firmware
         run: python -m unittest discover -s tests -v
+
+      - name: Dashboard-Skripte testen
+        working-directory: sentiment-api
+        run: node --test tests/js/html-sicher.test.js
 
       - name: PlatformIO installieren
         run: pip install platformio
