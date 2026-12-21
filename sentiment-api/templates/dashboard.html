@@ -11,15 +11,23 @@
 
 <header class="kopf">
   <a class="marke" href="/"><span class="lichtpunkt" aria-hidden="true"></span>Moodlight</a>
-  <nav class="navi" aria-label="Bereiche">
-    <a class="tab-btn" href="#uebersicht" data-tab="uebersicht" aria-current="page">Übersicht</a>
-    <a class="tab-btn" href="#schlagzeilen" data-tab="schlagzeilen">Schlagzeilen</a>
-    <a class="tab-btn" href="#feeds" data-tab="feeds">Feeds</a>
-    <a class="tab-btn" href="#trends" data-tab="trends">Trends</a>
-    <a class="tab-btn" href="#einstellungen" data-tab="einstellungen">Einstellungen</a>
-  </nav>
-  <a class="abmelden" href="/logout">Abmelden</a>
+  <button class="menue-knopf" type="button" id="menueKnopf" aria-expanded="false" aria-controls="hauptmenue">
+    <svg class="menue-symbol auf" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg>
+    <svg class="menue-symbol zu" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+    <span class="sr-only">Menü</span>
+  </button>
+  <div class="menue" id="hauptmenue">
+    <nav class="navi" aria-label="Bereiche">
+      <a class="tab-btn" href="#uebersicht" data-tab="uebersicht" aria-current="page">Übersicht</a>
+      <a class="tab-btn" href="#schlagzeilen" data-tab="schlagzeilen">Schlagzeilen</a>
+      <a class="tab-btn" href="#feeds" data-tab="feeds">Feeds</a>
+      <a class="tab-btn" href="#trends" data-tab="trends">Trends</a>
+      <a class="tab-btn" href="#einstellungen" data-tab="einstellungen">Einstellungen</a>
+    </nav>
+    <a class="abmelden" href="/logout">Abmelden</a>
+  </div>
 </header>
+<div class="menue-schleier" id="menueSchleier"></div>
 
 <main class="seite">
 
@@ -120,7 +128,7 @@
     <section class="flaeche" aria-labelledby="listeTitel">
       <h2 class="abschnitt-titel" id="listeTitel">Feeds <span id="feedTableCount" class="anzahl"></span></h2>
       <div id="tableWrapper" class="tabelle-huelle">
-        <table id="feedTable">
+        <table id="feedTable" class="feed-tabelle">
           <thead>
             <tr>
               <th>Name</th>
@@ -134,6 +142,7 @@
         </table>
         <p id="emptyMsg" class="leer" hidden>Noch keine Feeds. Oben den ersten hinzufügen.</p>
         <p id="loadingMsg" class="leer">Feeds werden geladen …</p>
+        <p id="feedsFehler" class="leer fehler" role="alert" hidden>Feeds nicht erreichbar. Seite neu laden.</p>
       </div>
     </section>
   </div>
@@ -256,8 +265,6 @@ function showTab(tabId) {
   document.getElementById('tab-' + tabId).classList.add('active');
   var reiter = document.querySelector('.tab-btn[data-tab="' + tabId + '"]');
   reiter.setAttribute('aria-current', 'page');
-  // Am Handy scrollt die Leiste quer; der aktive Bereich soll sichtbar bleiben.
-  reiter.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   if (tabId === 'schlagzeilen' && !headlinesLoaded) loadHeadlines();
   if (tabId === 'feeds'        && !feedsLoaded)     loadFeeds();
@@ -269,9 +276,53 @@ function showTab(tabId) {
 }
 
 window.addEventListener('hashchange', function() {
+  menueSchliessen(false);
   showTab(location.hash.slice(1));
   window.scrollTo(0, 0);
 });
+
+var menueKnopf   = document.getElementById('menueKnopf');
+var menue        = document.getElementById('hauptmenue');
+var menueSchleier = document.getElementById('menueSchleier');
+var schmal       = window.matchMedia('(max-width: 720px)');
+
+function menueOffen() { return menueKnopf.getAttribute('aria-expanded') === 'true'; }
+
+function menueOeffnen() {
+  menueKnopf.setAttribute('aria-expanded', 'true');
+  menue.inert = false;
+  document.documentElement.classList.add('menue-offen');
+}
+
+function menueSchliessen(fokusZurueck) {
+  if (!menueOffen()) return;
+  menueKnopf.setAttribute('aria-expanded', 'false');
+  document.documentElement.classList.remove('menue-offen');
+  menue.inert = schmal.matches;
+  if (fokusZurueck) menueKnopf.focus();
+}
+
+// Am Rechner ist das Menü eine sichtbare Leiste und muss bedienbar bleiben.
+function menueAnBreiteAnpassen() {
+  if (!schmal.matches) menueSchliessen(false);
+  menue.inert = schmal.matches && !menueOffen();
+}
+
+menueKnopf.addEventListener('click', function() {
+  if (menueOffen()) menueSchliessen(false); else menueOeffnen();
+});
+menueSchleier.addEventListener('click', function() { menueSchliessen(false); });
+menue.querySelectorAll('a').forEach(function(link) {
+  link.addEventListener('click', function() { menueSchliessen(false); });
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && menueOffen()) menueSchliessen(true);
+});
+document.querySelector('.kopf').addEventListener('focusout', function(e) {
+  if (menueOffen() && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) menueSchliessen(false);
+});
+schmal.addEventListener('change', menueAnBreiteAnpassen);
+menueAnBreiteAnpassen();
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -460,6 +511,7 @@ async function loadHeadlines() {
   try {
     var res  = await fetch('/api/moodlight/headlines?limit=100');
     var data = await res.json();
+    if (!res.ok || data.status !== 'success') throw new Error('HTTP ' + res.status);
     var headlines = data.headlines || [];
 
     document.getElementById('headlineCount').textContent = headlines.length;
@@ -491,7 +543,9 @@ async function loadFeeds() {
   try {
     var res  = await fetch(FEEDS_API);
     var data = await res.json();
+    if (!res.ok || data.status !== 'success') throw new Error('HTTP ' + res.status);
     var feedsList = data.feeds || [];
+    document.getElementById('feedsFehler').hidden = true;
 
     document.getElementById('feedTableCount').textContent = feedsList.length;
     document.getElementById('emptyMsg').hidden = feedsList.length > 0;
@@ -504,11 +558,11 @@ async function loadFeeds() {
       var tr = document.createElement('tr');
       tr.dataset.id = feed.id;
       tr.innerHTML =
-        '<td>' + escapeHtml(feed.name) + '</td>' +
-        '<td>' + htmlLink(feed.url, truncateUrl(feed.url || '')) + '</td>' +
-        '<td class="zahl">' + formatDate(feed.last_fetched_at) + '</td>' +
-        '<td class="zahl rechts' + (feed.error_count > 0 ? ' error-count' : '') + '">' + escapeHtml(feed.error_count) + '</td>' +
-        '<td class="rechts"><button type="button" class="knopf gefahr btn-delete" data-id="' + escapeHtml(feed.id) +
+        '<td class="feed-name">' + escapeHtml(feed.name) + '</td>' +
+        '<td class="feed-url">' + htmlLink(feed.url, truncateUrl(feed.url || '')) + '</td>' +
+        '<td class="zahl feed-abruf">' + formatDate(feed.last_fetched_at) + '</td>' +
+        '<td class="zahl rechts feed-fehler' + (feed.error_count > 0 ? ' error-count' : '') + '">' + escapeHtml(feed.error_count) + '</td>' +
+        '<td class="rechts feed-aktion"><button type="button" class="knopf gefahr btn-delete" data-id="' + escapeHtml(feed.id) +
           '" data-name="' + escapeHtml(feed.name) + '">Löschen</button></td>';
       tbody.appendChild(tr);
     });
@@ -521,6 +575,9 @@ async function loadFeeds() {
 
     feedsLoaded = true;
   } catch (e) {
+    document.getElementById('feedTable').hidden = true;
+    document.getElementById('emptyMsg').hidden = true;
+    document.getElementById('feedsFehler').hidden = false;
     console.error('Fehler beim Laden der Feeds:', e);
   } finally {
     document.getElementById('loadingMsg').hidden = true;
@@ -600,7 +657,7 @@ async function loadSettings() {
   try {
     var res  = await fetch('/api/moodlight/settings');
     var data = await res.json();
-    if (data.status !== 'success') return;
+    if (!res.ok || data.status !== 'success') throw new Error('HTTP ' + res.status);
 
     var s = data.settings;
 
@@ -616,6 +673,7 @@ async function loadSettings() {
 
     settingsLoaded = true;
   } catch (e) {
+    showSettingsMsg(document.getElementById('analysisMsg'), 'error', 'Einstellungen nicht erreichbar. Seite neu laden.');
     console.error('Fehler beim Laden der Einstellungen:', e);
   }
 }
@@ -833,18 +891,19 @@ async function loadFeedTrends(days) {
           '%;width:' + Math.max(breite, 0.5).toFixed(1) + '%"></span>';
       }
       return '<tr>' +
-        '<td class="zahl leise">' + (i + 1) + '</td>' +
-        '<td>' + escapeHtml(f.feed_name || '—') + '</td>' +
-        '<td class="nur-breit trend-spalte"><div class="trend-balken">' + balken + '</div></td>' +
-        '<td class="mono rechts">' + (score !== null ? escapeHtml(signed(score, 3)) : '—') + '</td>' +
-        '<td class="zahl rechts leise">' + escapeHtml(f.headline_count || '—') + '</td>' +
+        '<td class="zahl leise trend-rang">' + (i + 1) + '</td>' +
+        '<td class="trend-name">' + escapeHtml(f.feed_name || '—') + '</td>' +
+        '<td class="trend-spalte"><div class="trend-balken">' + balken + '</div></td>' +
+        '<td class="mono rechts trend-wert">' + (score !== null ? escapeHtml(signed(score, 3)) : '—') + '</td>' +
+        '<td class="zahl rechts leise trend-anzahl">' + escapeHtml(f.headline_count || '—') + '</td>' +
         '</tr>';
     }).join('');
 
     bodyEl.innerHTML =
-      '<table>' +
+      '<p class="trend-legende winzig leise">Balken ab der Mitte: links negativ, rechts positiv.</p>' +
+      '<table class="trend-tabelle">' +
       '<thead><tr>' +
-      '<th>Rang</th><th>Feed</th><th class="nur-breit trend-spalte">negativ ← 0 → positiv</th><th class="rechts">Ø Wert</th><th class="rechts">Schlagzeilen</th>' +
+      '<th>Rang</th><th>Feed</th><th class="trend-spalte">negativ ← 0 → positiv</th><th class="rechts">Ø Wert</th><th class="rechts">Schlagzeilen</th>' +
       '</tr></thead>' +
       '<tbody>' + rows + '</tbody>' +
       '</table>';
