@@ -383,6 +383,7 @@ def register_moodlight_endpoints(app):
 
     # ===== DEVICES ENDPOINT =====
     @app.route('/api/moodlight/devices', methods=['GET'])
+    @api_login_required
     def get_moodlight_devices():
         """Liste aller aktiven Geräte (last_seen < 2h)."""
         try:
