@@ -32,6 +32,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 - Die Verwaltung des Analyse-Backends hat am Handy ein Menü hinter einem Knopf oben
   rechts statt einer quer scrollenden Leiste; die Kopfzeile bleibt beim Scrollen stehen.
 - Feeds und Trends erscheinen am Handy als Liste statt als breite Tabelle.
+- Die Projektseite ist jetzt unter moodlicht.de erreichbar; die bisherige Adresse leitet dorthin weiter.
 - Die Projektseite kommt ohne lila Akzente, Farbnebel und Farbverläufe aus: Farbe zeigt nur noch, was die Lampe gerade leuchtet, und die Stimmungsskalen bestehen aus fünf getrennten Stufen.
 - Einstellungen und Übersicht melden Speichern, Testen und Suchen direkt am Knopf
   statt in Browser-Fenstern. Neustart, Zurücksetzen und Updates werden mit einem

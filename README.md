@@ -19,7 +19,7 @@ lässt sie bewerten und ordnet das Ergebnis gegen die letzten sieben Tage ein.
 Die Lampe zeigt diese Einordnung als Farbe, von Rot (viel schlechter als die
 Woche) bis Violett (viel besser).
 
-Mehr zur Idee: **[revisor01.github.io/auraos-moodlight](https://revisor01.github.io/auraos-moodlight)**
+Mehr zur Idee: **[moodlicht.de](https://moodlicht.de)**
 
 ## Funktionen
 
