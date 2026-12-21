@@ -6,7 +6,7 @@
 <meta name="description" content="AuraOS Moodlight: die Lage der Nachrichten als Farbe">
 <title>AuraOS Moodlight</title>
 <script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
-<link rel="stylesheet" href="/css/style.css?v=10">
+<link rel="stylesheet" href="/css/style.css?v=11">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 </head>
 <body>
@@ -94,12 +94,12 @@
           <dt id="status-led-label" style="display:none">Status-LED</dt><dd id="status-led" style="display:none"></dd>
         </dl>
         <div class="actions">
-          <button class="btn btn-danger" type="button" onclick="if(confirm('Lampe neu starten?')) window.location.href='/restart'">Neu starten</button>
+          <button class="btn btn-danger" type="button" onclick="restartLamp(this)">Neu starten</button>
         </div>
       </section>
     </div>
   </main>
 </div>
-<script src="/js/script.js?v=10"></script>
+<script src="/js/script.js?v=11"></script>
 </body>
 </html>
