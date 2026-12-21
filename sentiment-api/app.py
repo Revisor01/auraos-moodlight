@@ -356,6 +356,20 @@ def get_headlines_per_source(route_default: int) -> int:
 def index():
     return redirect(url_for('dashboard'))
 
+@app.route('/api/live')
+def live_check():
+  """Erreichbarkeit für Container-Healthcheck und Deploy-Prüfung, ohne Alter der Analyse."""
+  # Eine veraltete Analyse darf die API nicht aus dem Routing nehmen; das meldet /api/health.
+  try:
+    from database import get_database
+    erreichbar = get_database().ping()
+  except Exception as e:
+    logging.error(f"Live-Check: Datenbank nicht erreichbar: {e}")
+    erreichbar = False
+  if erreichbar:
+    return jsonify({"status": "ok"}), 200
+  return jsonify({"status": "unavailable"}), 503
+
 @app.route('/api/health')
 def health_check():
   """Health-Check Endpoint mit Datenbank-Verbindungstest."""
