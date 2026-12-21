@@ -4,7 +4,8 @@
 import logging
 import time
 from threading import Thread, Event, Lock
-from datetime import datetime
+from datetime import datetime, timezone
+import analysefehler
 from database import get_database, get_cache
 from shared_config import get_sentiment_category
 from shared_config import CACHE_KEY_CURRENT, CACHE_KEY_CURRENT_LEGACY
@@ -38,6 +39,8 @@ class SentimentUpdateWorker:
         self._wake_event = Event()
         # Verhindert parallele Analysen von Dashboard-Trigger und Worker (doppelte Kosten).
         self._update_lock = Lock()
+        # Für /api/health: ohne Grund sieht man von außen nur, dass die Analyse veraltet.
+        self.letzter_fehlschlag = None
 
     def start(self):
         """Starte Background Worker"""
@@ -83,6 +86,11 @@ class SentimentUpdateWorker:
         finally:
             self._update_lock.release()
 
+    def _fehlschlag(self, grund: str) -> str:
+        """Hält Zeit und Grund eines gescheiterten Analyselaufs fest."""
+        self.letzter_fehlschlag = {"time": datetime.now(timezone.utc).isoformat(), "reason": grund}
+        return grund
+
     def _do_trigger(self) -> dict:
         """Eigentliche Trigger-Logik, wird nur unter _update_lock aufgerufen."""
         start = time.time()
@@ -90,13 +98,16 @@ class SentimentUpdateWorker:
 
         headlines = self._fetch_headlines()
         if not headlines:
+            self._fehlschlag(analysefehler.KEINE_SCHLAGZEILEN)
             raise RuntimeError("Keine Headlines von den Feeds erhalten")
 
         feed_count = len(get_database().get_active_feeds())
 
         # None = API-Fehler oder Teilparse (siehe analyze_sentiment_claude)
+        analysefehler.merken(None)
         analysis_result = self.analyze_function(headlines)
         if analysis_result is None or 'total_sentiment' not in analysis_result:
+            self._fehlschlag(analysefehler.letzter_grund() or analysefehler.SONSTIGES)
             raise RuntimeError("Analyse lieferte kein verwertbares Ergebnis (Anthropic API-Fehler oder Teilparse)")
 
         sentiment_score = analysis_result['total_sentiment']
@@ -174,18 +185,18 @@ class SentimentUpdateWorker:
             deadline = time.time() + self.interval_seconds
 
     def _perform_update(self):
-        """Führe Sentiment-Update durch."""
+        """Führe Sentiment-Update durch; gibt bei Fehlschlag den Grund zurück, sonst None."""
         if not self._update_lock.acquire(blocking=False):
             logger.warning("Periodisches Update übersprungen — es läuft bereits eine Analyse (manueller Trigger)")
-            return
+            return None
 
         try:
-            self._do_perform_update()
+            return self._do_perform_update()
         finally:
             self._update_lock.release()
 
     def _do_perform_update(self):
-        """Eigentliche Update-Logik, wird nur unter _update_lock aufgerufen."""
+        """Eigentliche Update-Logik unter _update_lock; gibt bei Fehlschlag den Grund zurück, sonst None."""
         start_time = time.time()
         logger.info("=== Background Worker: Starte Sentiment-Update ===")
 
@@ -195,19 +206,21 @@ class SentimentUpdateWorker:
 
             if not headlines:
                 logger.warning("Keine Headlines gefunden - Update abgebrochen")
-                return
+                return self._fehlschlag(analysefehler.KEINE_SCHLAGZEILEN)
 
             logger.info(f"Headlines gesammelt: {len(headlines)}")
 
             # None heißt API-Fehler oder Teilparse: ohne DB-Write überspringen, sonst würde 0.0 gespeichert.
+            analysefehler.merken(None)
             analysis_result = self.analyze_function(headlines)
 
             if analysis_result is None or 'total_sentiment' not in analysis_result:
+                grund = analysefehler.letzter_grund() or analysefehler.SONSTIGES
                 logger.warning(
-                    "Sentiment-Update übersprungen: Analyse lieferte kein verwertbares "
-                    "Ergebnis (Anthropic API-Fehler oder Teilparse) — kein DB-Write."
+                    f"Sentiment-Update übersprungen ({grund}): Analyse lieferte kein verwertbares "
+                    "Ergebnis — kein DB-Write."
                 )
-                return
+                return self._fehlschlag(grund)
 
             sentiment_score = analysis_result['total_sentiment']
             stats = analysis_result.get('statistics', {})
@@ -255,9 +268,11 @@ class SentimentUpdateWorker:
 
             elapsed = time.time() - start_time
             logger.info(f"=== Update abgeschlossen in {elapsed:.2f}s ===")
+            return None
 
         except Exception as e:
             logger.error(f"Fehler beim Sentiment-Update: {e}", exc_info=True)
+            return self._fehlschlag(analysefehler.SONSTIGES)
 
     @staticmethod
     def _fetch_single_feed(feed_row: dict, num_headlines_per_source: int) -> tuple:

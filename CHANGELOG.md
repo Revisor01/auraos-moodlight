@@ -17,6 +17,8 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 - Der Statusendpunkt der Stimmungs-API meldet einen Fehler, wenn seit drei
   Aktualisierungen keine neue Analyse gespeichert wurde; der Server erkennt
   eine stehengebliebene Analyse damit selbst.
+- Der Statusendpunkt nennt Zeitpunkt und Grund der letzten gescheiterten Analyse,
+  etwa aufgebrauchtes Guthaben, abgelehnten Schlüssel oder fehlende Verbindung.
 - Debug-Dokumentation für zwei abgeschlossene Diagnosen: spontane ESP32-Neustarts
   (`isRestartRecommended()` prüft Fragmentierung ohne geladene Uptime aus NVS) und
   rhythmisches LED-Pulsieren (`isPulsing` wurde beim Sentiment-Abruf gesetzt)
