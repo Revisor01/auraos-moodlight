@@ -68,18 +68,21 @@ def _mirror_paths(version: str):
     if not VERSION_RE.fullmatch(version or ''):
         raise ValueError(f"Ungueltige Version: {version!r}")
     spiegel = os.path.normpath(str(MIRROR_DIR))
-    # Doppelt zur Versionsprüfung, damit kein Pfad aus dem Spiegel herausführt.
-    verzeichnis = os.path.normpath(os.path.join(spiegel, version))
-    if not verzeichnis.startswith(spiegel + os.sep):
-        raise ValueError(f"Version außerhalb des Spiegels: {version!r}")
-    base = Path(verzeichnis)
-    return {
-        'dir': base,
-        'firmware': base / f'Firmware-{version}-AuraOS.bin',
-        'ui': base / f'UI-{version}-AuraOS.tgz',
-        'signature': base / f'Firmware-{version}-AuraOS.bin.sig',
-        'meta': base / 'release.json',
+    namen = {
+        'dir': version,
+        'firmware': os.path.join(version, f'Firmware-{version}-AuraOS.bin'),
+        'ui': os.path.join(version, f'UI-{version}-AuraOS.tgz'),
+        'signature': os.path.join(version, f'Firmware-{version}-AuraOS.bin.sig'),
+        'meta': os.path.join(version, 'release.json'),
     }
+    pfade = {}
+    for schluessel, name in namen.items():
+        # Jeder Pfad einzeln geprüft, doppelt zur Versionsprüfung: keiner führt aus dem Spiegel heraus.
+        pfad = os.path.normpath(os.path.join(spiegel, name))
+        if not pfad.startswith(spiegel + os.sep):
+            raise ValueError(f"Pfad außerhalb des Spiegels: {version!r}")
+        pfade[schluessel] = Path(pfad)
+    return pfade
 
 
 def _read_meta(version: str):
