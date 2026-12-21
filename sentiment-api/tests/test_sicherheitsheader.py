@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import unittest
+from html.parser import HTMLParser
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 API_DIR = os.path.join(HIER, '..')
@@ -43,6 +44,23 @@ r = client.get('/static/js/html-sicher.js')
 ergebnis['static'] = {"status": r.status_code, "header": dict(r.headers)}
 print(json.dumps(ergebnis))
 '''
+
+
+
+class _SkriptSammler(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.nonces = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'script':
+            self.nonces.append(dict(attrs).get('nonce'))
+
+
+def _skript_nonces(html: str) -> list:
+    sammler = _SkriptSammler()
+    sammler.feed(html)
+    return sammler.nonces
 
 
 class TestCspText(unittest.TestCase):
@@ -101,10 +119,10 @@ class TestCspMitEchtemFlask(unittest.TestCase):
     def test_erlaubt_jedes_skript_traegt_die_nonce_der_antwort(self):
         for name, anzahl in (('dashboard', 2), ('feeds', 2), ('login', 0)):
             html = self.ergebnis[name]['html']
-            tags = re.findall(r'<script\b[^>]*>', html)
-            self.assertEqual(len(tags), anzahl, name)
-            for tag in tags:
-                self.assertIn(f'nonce="{self._nonce(name)}"', tag)
+            nonces = _skript_nonces(html)
+            self.assertEqual(len(nonces), anzahl, name)
+            for nonce in nonces:
+                self.assertEqual(nonce, self._nonce(name))
 
     def test_verboten_keine_inline_handler_und_javascript_links(self):
         for name in ('dashboard', 'feeds', 'login'):
