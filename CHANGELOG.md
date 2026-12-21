@@ -29,6 +29,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   (bestanden nur für v9.12 und v9.14)
 
 ### Geändert
+- Die Projektseite kommt ohne lila Akzente, Farbnebel und Farbverläufe aus: Farbe zeigt nur noch, was die Lampe gerade leuchtet, und die Stimmungsskalen bestehen aus fünf getrennten Stufen.
 - Einstellungen und Übersicht melden Speichern, Testen und Suchen direkt am Knopf
   statt in Browser-Fenstern. Neustart, Zurücksetzen und Updates werden mit einem
   zweiten Klick bestätigt; nach dem Neustart lädt die Seite nach sichtbarem Countdown neu.
