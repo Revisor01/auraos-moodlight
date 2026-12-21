@@ -35,7 +35,7 @@
 @media (max-width: 760px) {
   .chart-container.chart-main { height: 260px; }
   .seg { width: 100%; }
-  .seg button { flex: 1; min-height: 40px; padding: 0 8px; }
+  .seg button { flex: 1; min-height: 44px; padding: 0 8px; }
   .figures { grid-template-columns: 1fr 1fr; }
   .headline-item { grid-template-columns: 44px 1fr; gap: 4px 12px; }
   .headline-feed { grid-column: 2; }

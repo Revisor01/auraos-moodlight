@@ -6,14 +6,15 @@
 <meta name="description" content="AuraOS Moodlight: die Lage der Nachrichten als Farbe">
 <title>AuraOS Moodlight</title>
 <script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
-<link rel="stylesheet" href="/css/style.css?v=11">
+<link rel="stylesheet" href="/css/style.css?v=12">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/"><span class="dot" aria-hidden="true"></span>AuraOS Moodlight <span class="ver" id="version"></span></a>
-    <nav class="nav" aria-label="Seiten">
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"></span><span class="sr-only">Menü</span></button>
+    <nav class="nav" id="site-nav" aria-label="Seiten">
       <a href="/" aria-current="page">Übersicht</a>
       <a href="/mood">Statistik</a>
       <a href="/setup">Einstellungen</a>
@@ -100,6 +101,6 @@
     </div>
   </main>
 </div>
-<script src="/js/script.js?v=11"></script>
+<script src="/js/script.js?v=12"></script>
 </body>
 </html>

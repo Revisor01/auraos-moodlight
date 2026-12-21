@@ -29,6 +29,8 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   (bestanden nur für v9.12 und v9.14)
 
 ### Geändert
+- Auf dem Handy liegen die Seiten der Lampe hinter einem Menüknopf oben rechts, und der Einstellungsbereich wird über ein Auswahlfeld gewählt statt über eine seitlich wischbare Leiste.
+- Auf dem Handy stehen Formularfelder und Knöpfe untereinander und nichts läuft mehr über den Bildschirmrand.
 - Die Verwaltung des Analyse-Backends hat am Handy ein Menü hinter einem Knopf oben
   rechts statt einer quer scrollenden Leiste; die Kopfzeile bleibt beim Scrollen stehen.
 - Feeds und Trends erscheinen am Handy als Liste statt als breite Tabelle.
@@ -76,6 +78,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   die Farbe der Lampe
 
 ### Behoben
+- Wer einen Einstellungsbereich direkt aufruft oder die Seite neu lädt, sieht jetzt dessen gespeicherte Werte statt leerer Felder, etwa bei Hardware.
 - Lange Schlagzeilen, Feed-Adressen und Firmware-Hinweise brechen in der Verwaltung
   am Handy um, statt die Seite seitlich verschiebbar zu machen.
 - Kann die Verwaltung Feeds, Schlagzeilen oder Einstellungen nicht laden, sagt sie
