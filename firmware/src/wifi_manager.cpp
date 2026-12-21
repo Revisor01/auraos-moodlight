@@ -156,6 +156,7 @@ bool startWiFiStation()
     {
         appState.wifiWasConnected = true;
         appState.wifiConnectedSince = millis(); // Stabilitäts-Timer starten
+        appState.wifiEverConnected = true;
 
         initTime();
     }
@@ -273,6 +274,7 @@ void checkAndReconnectWifi()
                     appState.wifiReconnectAttempts = 0;
                     appState.wifiReconnectDelay = 5000;
                     appState.wifiConnectedSince = millis(); // Stabilitäts-Timer starten
+                    appState.wifiEverConnected = true;
 
                     // Explicitly disable power save mode after connection
                     esp_wifi_set_ps(WIFI_PS_NONE);
@@ -300,6 +302,7 @@ void checkAndReconnectWifi()
         appState.wifiReconnectAttempts = 0;
         appState.wifiReconnectDelay = 5000;
         appState.wifiConnectedSince = millis(); // Stabilitäts-Timer starten
+        appState.wifiEverConnected = true;
 
         esp_wifi_set_ps(WIFI_PS_NONE);
 
@@ -381,8 +384,8 @@ bool connectWiFiAndStartServices() {
     bool wifiConnected = startWiFiStation();
 
     if (!wifiConnected) {
-        debug(F("WiFi-Verbindung fehlgeschlagen. Starte Access Point..."));
-        startAPModeWithServer();
+        debug(F("WLAN beim Start nicht erreichbar, verbinde im Betrieb weiter."));
+        appState.disconnectStartMs = millis();  // Status-LED nach der Grace Period
         return false;
     }
 
@@ -392,8 +395,17 @@ bool connectWiFiAndStartServices() {
 
     // Verwaiste TCP-Sessions nach schnellem Reboot lassen lwIP sonst beim ersten Request abstürzen.
     debug(F("Warte auf TCP-Stack-Stabilisierung..."));
-    delay(3000);
+    delay(WIFI_SETTLE_MS);
     watchdog.feed();
+
+    startNetworkServices();
+    return true;
+}
+
+// === NTP + Webserver + mDNS, genau einmal pro Boot ===
+void startNetworkServices() {
+    if (appState.networkServicesStarted) return;
+    appState.networkServicesStarted = true;
 
     initTime();
 
@@ -407,6 +419,4 @@ bool connectWiFiAndStartServices() {
     } else {
         debug(F("mDNS start fehlgeschlagen"));
     }
-
-    return true;
 }

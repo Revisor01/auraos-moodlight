@@ -20,6 +20,7 @@
 #include "mqtt_handler.h"
 #include "web_server.h"
 #include "update_checker.h"
+#include "wifi_setup_logic.h"
 
 // Zentrale AppState-Instanz
 AppState appState;
@@ -144,8 +145,23 @@ void loop() {
 
     checkNtpTimeSync();
 
+    // Beim Boot ohne WLAN: Dienste starten, sobald die Verbindung im Betrieb gelingt.
+    if (shouldStartNetworkServices(appState.networkServicesStarted, WiFi.status() == WL_CONNECTED,
+                                   appState.wifiConnectedSince, millis(), WIFI_SETTLE_MS)) {
+        debug(F("WLAN nach dem Start verbunden, starte Dienste..."));
+        startNetworkServices();
+        connectMQTTOnStartup();
+        watchdog.feed();
+    }
+
+    if (shouldOpenSetupAp(appState.wifiConfigured, appState.wifiEverConnected, millis(), SETUP_AP_FALLBACK_MS)) {
+        debug(F("Seit dem Start nie mit dem WLAN verbunden, öffne den Setup-AP."));
+        startAPModeWithServer();
+        return;
+    }
+
     static unsigned long lastMqttLoop = 0;
-    if (appState.mqttEnabled && WiFi.status() == WL_CONNECTED && (millis() - lastMqttLoop >= LOOP_MQTT_INTERVAL_MS)) {
+    if (appState.mqttEnabled && appState.networkServicesStarted && WiFi.status() == WL_CONNECTED && (millis() - lastMqttLoop >= LOOP_MQTT_INTERVAL_MS)) {
         mqtt.loop();
         lastMqttLoop = millis();
     }
@@ -154,7 +170,8 @@ void loop() {
     if (millis() - lastConnectionCheck >= LOOP_CONNECTION_CHECK_MS) {
         lastConnectionCheck = millis();
         checkAndReconnectWifi();
-        if (appState.mqttEnabled) {
+        // Ohne setupHA() aus connectMQTTOnStartup() darf kein mqtt.begin() laufen.
+        if (appState.mqttEnabled && appState.networkServicesStarted) {
             checkAndReconnectMQTT();
         }
     }
