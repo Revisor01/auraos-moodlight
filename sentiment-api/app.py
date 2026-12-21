@@ -679,8 +679,8 @@ def dashboard():
 @app.route('/feeds')
 @login_required
 def feed_management():
-    """Feed-Verwaltungsseite — UI fuer /api/moodlight/feeds CRUD"""
-    return render_template('feeds.html')
+    """Alte Adresse der Feed-Verwaltung; die Verwaltung steht im Dashboard."""
+    return redirect(url_for('dashboard') + '#feeds')
 
 # Background Worker starten — Intervall und Headlines aus DB-Settings (Fallback: Defaults)
 _worker_interval = int(_startup_settings.get('analysis_interval', 1800)) if _startup_settings else 1800

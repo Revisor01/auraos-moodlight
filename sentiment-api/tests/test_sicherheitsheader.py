@@ -35,7 +35,7 @@ def daten():
 
 client = app.test_client()
 ergebnis = {}
-for name in ('dashboard', 'feeds', 'login'):
+for name in ('dashboard', 'login'):
     r = client.get('/seite/' + name)
     ergebnis[name] = {"status": r.status_code, "header": dict(r.headers), "html": r.get_data(as_text=True)}
 r = client.get('/json')
@@ -108,16 +108,16 @@ class TestCspMitEchtemFlask(unittest.TestCase):
 
     def test_jede_seite_hat_header_und_eigene_nonce(self):
         nonces = set()
-        for name in ('dashboard', 'feeds', 'login'):
+        for name in ('dashboard', 'login'):
             seite = self.ergebnis[name]
             self.assertEqual(seite['status'], 200)
             self.assertEqual(seite['header']['X-Content-Type-Options'], 'nosniff')
             self.assertEqual(seite['header']['X-Frame-Options'], 'DENY')
             nonces.add(self._nonce(name))
-        self.assertEqual(len(nonces), 3)
+        self.assertEqual(len(nonces), 2)
 
     def test_erlaubt_jedes_skript_traegt_die_nonce_der_antwort(self):
-        for name, anzahl in (('dashboard', 2), ('feeds', 2), ('login', 0)):
+        for name, anzahl in (('dashboard', 2), ('login', 0)):
             html = self.ergebnis[name]['html']
             nonces = _skript_nonces(html)
             self.assertEqual(len(nonces), anzahl, name)
@@ -125,7 +125,7 @@ class TestCspMitEchtemFlask(unittest.TestCase):
                 self.assertEqual(nonce, self._nonce(name))
 
     def test_verboten_keine_inline_handler_und_javascript_links(self):
-        for name in ('dashboard', 'feeds', 'login'):
+        for name in ('dashboard', 'login'):
             html = self.ergebnis[name]['html']
             self.assertEqual(re.findall(r'\son[a-z]+\s*=', html), [], name)
             self.assertNotIn('javascript:', html.lower(), name)
