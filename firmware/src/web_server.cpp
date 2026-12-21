@@ -20,6 +20,7 @@
 #include "mqtt_handler.h"
 #include "sensor_manager.h"
 #include "update_checker.h"
+#include "request_origin_logic.h"
 
 // === Externe Globals aus moodlight.cpp ===
 extern AppState appState;
@@ -31,6 +32,20 @@ extern const String SOFTWARE_VERSION;
 
 // Hardware-Instanz — definiert in diesem Modul
 WebServer server(80);
+
+static bool isCrossSite() {
+    return isCrossSiteRequest(server.header("Sec-Fetch-Site").c_str(),
+                              server.header("Origin").c_str(),
+                              server.hostHeader().c_str());
+}
+
+// Die Lampe hat keine Anmeldung: sonst könnte jede Webseite im Browser eines LAN-Geräts sie steuern.
+static bool rejectCrossSite() {
+    if (!isCrossSite()) return false;
+    debug(String(F("Anfrage einer fremden Webseite abgewiesen: ")) + server.uri());
+    server.send(403, "text/plain; charset=utf-8", "Anfrage einer fremden Webseite abgewiesen");
+    return true;
+}
 
 // === Externe Funktionen aus anderen Modulen ===
 extern void saveSettings();
@@ -326,6 +341,7 @@ static String uiUploadError = "";
 static File uiUploadFile;
 
 void handleUiUpload() {
+    if (isCrossSite()) return;
     HTTPUpload& upload = server.upload();
     static String uploadPath;
     static bool isTgzFile = false;
@@ -736,6 +752,10 @@ void logSystemStatus() {
 // ===== Web-Server Setup =====
 
 void setupWebServer() {
+    // WebServer liefert nur angemeldete Header; collectHeaders() ersetzt die Liste, darum nur hier.
+    static const char *originHeaders[] = {"Sec-Fetch-Site", "Origin"};
+    server.collectHeaders(originHeaders, 2);
+
     // Statische Dateien aus LittleFS
     server.on("/", HTTP_GET, []()
               { handleStaticFile("/index.html"); });
@@ -752,6 +772,7 @@ void setupWebServer() {
     });
 
     server.on("/api/reset-restart-counter", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         Preferences prefs;
         prefs.begin("syshealth", false);
         prefs.putULong("restarts", 0);
@@ -831,6 +852,7 @@ void setupWebServer() {
     });
 
     server.on("/api/system/cleanup", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         debug(F("Dateisystem-Bereinigung angefordert"));
         int cleanedFiles = 0;
 
@@ -913,6 +935,7 @@ void setupWebServer() {
 
     server.on("/ui-upload", HTTP_POST,
         []() {
+            if (rejectCrossSite()) return;
             // Auf das Erfolgsflag prüfen statt immer 200 zu senden.
             if (uiUploadSuccess) {
                 server.send(200, "text/html", "<html><body><h1>UI Update Complete</h1><a href='/setup'>Return to Setup</a></body></html>");
@@ -1016,6 +1039,7 @@ void setupWebServer() {
     });
 
     server.on("/savewifi", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         String jsonStr = server.arg("plain");
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonStr);
@@ -1055,6 +1079,7 @@ void setupWebServer() {
     });
 
     server.on("/resetwifi", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         appState.wifiSSID = "";
         appState.wifiPassword = "";
         appState.wifiConfigured = false;
@@ -1070,6 +1095,7 @@ void setupWebServer() {
     });
 
     server.on("/savemqtt", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         String jsonStr = server.arg("plain");
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonStr);
@@ -1132,6 +1158,7 @@ void setupWebServer() {
 
     // API und Intervall Einstellungen speichern (ohne Neustart)
     server.on("/saveapi", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         String jsonStr = server.arg("plain");
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonStr);
@@ -1213,6 +1240,7 @@ void setupWebServer() {
     });
 
     server.on("/savecolors", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         String jsonStr = server.arg("plain");
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonStr);
@@ -1272,6 +1300,7 @@ void setupWebServer() {
     });
 
     server.on("/testapi", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         String jsonStr = server.arg("plain");
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonStr);
@@ -1341,6 +1370,7 @@ void setupWebServer() {
 
     // Hardware Einstellungen speichern (nur Pin/LEDs, erfordert Neustart)
     server.on("/savehardware", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         String jsonStr = server.arg("plain");
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonStr);
@@ -1417,6 +1447,7 @@ void setupWebServer() {
 
     // Factory Reset - Alle Einstellungen zurücksetzen
     server.on("/factoryreset", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         debug(F("Factory Reset angefordert"));
 
         preferences.begin("moodlight", false);
@@ -1468,6 +1499,7 @@ void setupWebServer() {
 
     // Force-Refresh fuer Sentiment — nutzt den gleichen Flag-Mechanismus wie HA-Button
     server.on("/refresh", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         debug(F("Force-Update via Web — setze Flag fuer naechsten Loop"));
         server.send(200, "text/plain", "Refresh initiated");
         // Flag setzen, loop() fuehrt den Abruf sicher aus (wie beim HA-Button)
@@ -1475,6 +1507,7 @@ void setupWebServer() {
     });
 
     server.on("/toggle-light", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         appState.lightOn = !appState.lightOn;
 
         server.send(200, "text/plain", "OK");
@@ -1493,6 +1526,7 @@ void setupWebServer() {
     });
 
     server.on("/toggle-mode", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         appState.autoMode = !appState.autoMode;
         if (appState.mqttEnabled && mqtt.isConnected()) {
             haMode.setState(appState.autoMode ? 0 : 1);
@@ -1512,6 +1546,7 @@ void setupWebServer() {
     });
 
     server.on("/set-color", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         if (server.hasArg("hex")) {
             String hexColor = server.arg("hex");
 
@@ -1561,6 +1596,7 @@ void setupWebServer() {
     });
 
     server.on("/set-brightness", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         if (server.hasArg("value")) {
             int brightness = server.arg("value").toInt();
             brightness = constrain(brightness, 10, 255);
@@ -1637,6 +1673,7 @@ void setupWebServer() {
     });
 
     server.on("/restart", HTTP_GET, []() {
+        if (rejectCrossSite()) return;
         server.send(200, "text/html", "<html><body><h1>Restarting...</h1><p>Device will restart in a few seconds.</p><script>setTimeout(function(){window.location.href='/';}, 10000);</script></body></html>");
         delay(1000);
         ESP.restart();
@@ -1644,6 +1681,7 @@ void setupWebServer() {
 
     server.on(
         "/update", HTTP_POST, []() {
+            if (rejectCrossSite()) return;
             server.sendHeader("Connection", "close");
             if (Update.hasError()) {
                 server.send(500, "text/html", "<html><body><h1>Update Failed!</h1><a href='/'>Return to Homepage</a></body></html>");
@@ -1655,6 +1693,7 @@ void setupWebServer() {
             }
         },
         []() {
+            if (isCrossSite()) return;
             HTTPUpload &upload = server.upload();
             static String extractedVersion = "";
             static bool magicByteChecked = false;
@@ -1750,6 +1789,7 @@ void setupWebServer() {
 
     // Sofort nachsehen, ohne auf den Stundentakt zu warten
     server.on("/api/update/check", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         if (WiFi.status() != WL_CONNECTED) {
             server.send(503, "application/json",
                         "{\"status\":\"error\",\"message\":\"Keine WLAN-Verbindung\"}");
@@ -1776,6 +1816,7 @@ void setupWebServer() {
 
     // Neustart in loop(), damit diese Antwort den Browser noch erreicht.
     server.on("/api/update/install", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         if (!appState.updateAvailable) {
             server.send(400, "application/json",
                         "{\"status\":\"error\",\"message\":\"Kein Update vorgemerkt\"}");
@@ -1809,6 +1850,7 @@ void setupWebServer() {
 
     // Automatische Suche an-/abschalten
     server.on("/api/update/settings", HTTP_POST, []() {
+        if (rejectCrossSite()) return;
         if (!server.hasArg("plain")) {
             server.send(400, "application/json",
                         "{\"status\":\"error\",\"message\":\"Kein Body\"}");

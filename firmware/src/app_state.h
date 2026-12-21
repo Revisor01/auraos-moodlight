@@ -21,6 +21,8 @@ struct AppState {
     unsigned long wifiReconnectDelay = 5000;
     int wifiReconnectAttempts = 0;
     bool wifiWasConnected = false;
+    bool wifiEverConnected = false;         // Seit dem Boot je verbunden; entscheidet über den Setup-AP
+    bool networkServicesStarted = false;    // Webserver, mDNS, NTP, MQTT laufen
     unsigned long apModeStartTime = 0;
     unsigned long wifiConnectedSince = 0;   // Zeitstempel der letzten erfolgreichen Verbindung (für Stabilitäts-Hysterese)
 
