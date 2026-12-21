@@ -1,761 +1,262 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="Moodlight Einstellungen - Konfiguriere dein Stimmungslicht für die Weltlage-Analyse">
-    <title>Moodlight Einstellungen</title>
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap"></noscript>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Add favicon -->
-    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AuraOS Moodlight: Einstellungen der Lampe">
+<title>Einstellungen – AuraOS Moodlight</title>
+<script>(function(){var t=localStorage.getItem('darkMode'),m=localStorage.getItem('moodColor');if(t!==null)document.documentElement.dataset.theme=t==='true'?'dark':'light';if(m)document.documentElement.style.setProperty('--mood',m);})();</script>
+<link rel="stylesheet" href="/css/style.css?v=10">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 </head>
 <body>
-    <script>if(localStorage.getItem('darkMode')==='true')document.body.classList.add('dark');</script>
-    <div class="header">
-        <div class="title">Moodlight Einstellungen<span class="version" id="version">Lädt...</span></div>
-        <div class="header-controls">
-            <a href="/" class="btn btn-sm" aria-label="Zurück zur Hauptseite">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i> Zurück
-            </a>
-            <button id="theme-btn" class="btn btn-sm" onclick="toggleDarkMode()" aria-label="Zwischen Hell- und Dunkelmodus wechseln">☼</button>
-        </div>
-    </div>
-    
-    <!-- Navigation Tabs with improved accessibility -->
-    <nav aria-label="Einstellungsbereiche">
-        <div class="nav-tabs" role="tablist">
-            <a href="#" class="tab-link active" data-tab="wifi" role="tab" aria-selected="true" aria-controls="wifi-tab">
-                <i class="fas fa-wifi" aria-hidden="true"></i> WLAN
-            </a>
-            <a href="#" class="tab-link" data-tab="mqtt" role="tab" aria-selected="false" aria-controls="mqtt-tab">
-                <i class="fas fa-server" aria-hidden="true"></i> MQTT
-            </a>
-            <a href="#" class="tab-link" data-tab="api" role="tab" aria-selected="false" aria-controls="api-tab">
-                <i class="fas fa-cogs" aria-hidden="true"></i> Einstellungen
-            </a>
-            <a href="#" class="tab-link" data-tab="colors" role="tab" aria-selected="false" aria-controls="colors-tab">
-                <i class="fas fa-palette" aria-hidden="true"></i> Farben
-            </a>
-            <a href="#" class="tab-link" data-tab="ui-update" role="tab" aria-selected="false" aria-controls="ui-update-tab">
-                <i class="fas fa-upload" aria-hidden="true"></i> Update
-            </a>
-            <a href="#" class="tab-link" data-tab="hardware" role="tab" aria-selected="false" aria-controls="hardware-tab">
-                <i class="fas fa-microchip" aria-hidden="true"></i> Hardware
-            </a>
-            <a href="#" class="tab-link" data-tab="about" role="tab" aria-selected="false" aria-controls="about-tab">
-                <i class="fas fa-info-circle" aria-hidden="true"></i> Info
-            </a>
-        </div>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><span class="dot" aria-hidden="true"></span>AuraOS Moodlight <span class="ver" id="version"></span></a>
+    <nav class="nav" aria-label="Seiten">
+      <a href="/">Übersicht</a>
+      <a href="/mood">Statistik</a>
+      <a href="/setup" aria-current="page">Einstellungen</a>
+      <button id="theme-btn" type="button" onclick="toggleDarkMode()">Dunkel</button>
     </nav>
-    
-    <!-- WLAN Tab with enhanced descriptions -->
-    <div id="wifi-tab" class="tab-content active" role="tabpanel" aria-labelledby="wifi-tab">
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-wifi" aria-hidden="true"></i></span> WLAN Konfiguration</h2>
-            </div>
-            <div class="alert alert-info">
-                <p>Hier kannst du dein Moodlight mit deinem WLAN-Netzwerk verbinden. Nach der Speicherung wird das Gerät neu gestartet und versucht, sich mit dem angegebenen Netzwerk zu verbinden.</p>
-            </div>
-            
-            <div id="wifi-status-info"></div>
-            
-            <div class="form-group">
-                <label for="wifi-ssid">WLAN Netzwerk (SSID)</label>
-                <input type="text" id="wifi-ssid" name="wifi-ssid" placeholder="Gib den Namen deines WLAN-Netzwerks ein" aria-required="true">
-                <div class="help-text">Der Name deines WLAN-Netzwerks (Groß-/Kleinschreibung beachten)</div>
-            </div>
-            
-            <div class="form-group">
-                <label for="wifi-pass">WLAN Passwort</label>
-                <input type="password" id="wifi-pass" name="wifi-pass" placeholder="Gib das WLAN-Passwort ein">
-                <div class="help-text">Das Passwort deines WLAN-Netzwerks. Leer lassen für ungesicherte Netzwerke.</div>
-            </div>
-            
-            <button class="btn" onclick="scanWifi()" aria-label="Nach verfügbaren WLAN-Netzwerken suchen">
-                <span id="scan-spinner"></span><i class="fas fa-search" aria-hidden="true"></i> WLAN-Netzwerke suchen
-            </button>
-            
-            <div class="wifi-list" id="wifi-list" aria-live="polite">
-                <!-- WLAN-Netzwerke werden hier geladen -->
-            </div>
-            
-            <div class="buttons">
-                <button class="btn btn-success" onclick="saveWiFiSettings()" aria-label="WLAN-Einstellungen speichern und verbinden">
-                    <i class="fas fa-save" aria-hidden="true"></i> Speichern & Verbinden
-                </button>
-                <button class="btn btn-danger" onclick="resetWiFi()" aria-label="WLAN-Einstellungen zurücksetzen">
-                    <i class="fas fa-trash" aria-hidden="true"></i> WLAN-Einstellungen zurücksetzen
-                </button>
-            </div>
+  </header>
+
+  <div class="setup">
+    <nav class="side" aria-label="Einstellungsbereiche">
+      <div class="nav-tabs" role="tablist">
+        <a href="#wifi" class="tab-link active" data-tab="wifi" role="tab" aria-selected="true" aria-controls="wifi-tab">WLAN</a>
+        <a href="#mqtt" class="tab-link" data-tab="mqtt" role="tab" aria-selected="false" aria-controls="mqtt-tab">MQTT</a>
+        <a href="#api" class="tab-link" data-tab="api" role="tab" aria-selected="false" aria-controls="api-tab">Abruf und Sensor</a>
+        <a href="#colors" class="tab-link" data-tab="colors" role="tab" aria-selected="false" aria-controls="colors-tab">Farben</a>
+        <a href="#ui-update" class="tab-link" data-tab="ui-update" role="tab" aria-selected="false" aria-controls="ui-update-tab">Update</a>
+        <a href="#hardware" class="tab-link" data-tab="hardware" role="tab" aria-selected="false" aria-controls="hardware-tab">Hardware</a>
+        <a href="#about" class="tab-link" data-tab="about" role="tab" aria-selected="false" aria-controls="about-tab">Gerät und Protokoll</a>
+      </div>
+    </nav>
+
+    <main class="setup-main">
+      <section id="wifi-tab" class="tab-content panel active" role="tabpanel" aria-labelledby="wifi-h">
+        <h1 class="h2" id="wifi-h">WLAN</h1>
+        <p class="lead">Nach dem Speichern startet die Lampe neu und verbindet sich mit diesem Netz.</p>
+        <p id="wifi-status-info" class="alert"></p>
+
+        <div class="field">
+          <label for="wifi-ssid">Netzname (SSID)</label>
+          <input type="text" id="wifi-ssid" name="wifi-ssid" autocomplete="off" aria-required="true">
+          <p class="help">Groß- und Kleinschreibung beachten.</p>
         </div>
-    </div>
-    
-    <!-- MQTT Tab with better explanations -->
-    <div id="mqtt-tab" class="tab-content" role="tabpanel" aria-labelledby="mqtt-tab">
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-server" aria-hidden="true"></i></span> MQTT Konfiguration</h2>
-            </div>
-            <div class="alert alert-info">
-                <p>Die MQTT-Integration verbindet dein Moodlight mit Home Assistant oder anderen MQTT-fähigen Smart-Home-Systemen.</p>
-                <p>Das Moodlight übermittelt folgende Sensoren:</p>
-                <ul>
-                    <li><strong>Weltlage:</strong> Kategorie und Score der Stimmungsanalyse</li>
-                    <li><strong>Sensoren:</strong> Temperatur, Luftfeuchtigkeit (wenn DHT aktiviert)</li>
-                    <li><strong>System:</strong> Status, Uptime, WiFi-Signalstärke</li>
-                </ul>
-                <p>Du kannst das Licht und die Betriebsmodi über Home Assistant steuern.</p>
-            </div>
-
-            <div class="flex">
-                <label for="mqtt-enabled">MQTT-Integration aktivieren</label>
-                <label class="switch">
-                    <input type="checkbox" id="mqtt-enabled" aria-label="MQTT-Integration aktivieren">
-                    <span class="slider"></span>
-                </label>
-            </div>
-            
-            <div id="mqtt-settings" class="hidden">
-                <div class="form-group">
-                    <label for="mqtt-server">MQTT Server</label>
-                    <input type="text" id="mqtt-server" name="mqtt-server" placeholder="IP oder Hostname (z.B. 192.168.1.10)" aria-required="true">
-                    <div class="help-text">Die IP-Adresse oder der Hostname deines MQTT-Brokers (z.B. Home Assistant)</div>
-                </div>
-                
-                <div class="form-group">
-                    <label for="mqtt-user">MQTT Benutzer</label>
-                    <input type="text" id="mqtt-user" name="mqtt-user" placeholder="Benutzername (falls erforderlich)">
-                    <div class="help-text">Der Benutzername für deinen MQTT-Broker (leer lassen, wenn keine Authentifizierung erforderlich)</div>
-                </div>
-                
-                <div class="form-group">
-                    <label for="mqtt-pass">MQTT Passwort</label>
-                    <input type="password" id="mqtt-pass" name="mqtt-pass" placeholder="Passwort (falls erforderlich)">
-                    <div class="help-text">Das Passwort für deinen MQTT-Broker (leer lassen, wenn keine Authentifizierung erforderlich)</div>
-                </div>
-            </div>
-            
-            <div class="buttons">
-                <button class="btn btn-success" onclick="saveMQTTSettings()" aria-label="MQTT-Einstellungen speichern">
-                    <i class="fas fa-save" aria-hidden="true"></i> Speichern
-                </button>
-            </div>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn btn-text" type="button" onclick="scanWifi()"><span id="scan-spinner"></span>Netze in der Nähe suchen</button>
         </div>
-    </div>
-    
-    <!-- API Tab with improved descriptions -->
-    <div id="api-tab" class="tab-content" role="tabpanel" aria-labelledby="api-tab">
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-cogs" aria-hidden="true"></i></span> API Konfiguration</h2>
-            </div>
-            <div class="alert alert-info">
-                <p>Hier kannst du die URL deiner Sentiment API einstellen und die Häufigkeit der Abfragen und die Anzahl der Headlines pro Feed festlegen.</p>
-                <p>Die Standard-API analysiert Nachrichtenüberschriften und berechnet einen Stimmungswert zwischen -1.0 (negativ) und +1.0 (positiv).</p>
-            </div>
+        <div class="wifi-list" id="wifi-list" aria-live="polite"></div>
 
-            <div class="form-group">
-                <label for="api-url">Sentiment API URL</label>
-                <input type="text" id="api-url" name="api-url" placeholder="http://..." aria-describedby="default-api-url">
-                <div class="help-text" id="default-api-url">Standard: http://analyse.godsapp.de/api/moodlight/current</div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-col form-group">
-                    <label for="mood-interval">Sentiment Update Intervall (Sekunden)</label>
-                    <input type="number" id="mood-interval" name="mood-interval" min="60" max="7200" aria-describedby="mood-interval-help">
-                    <div class="help-text" id="mood-interval-help">Wie oft soll die Sentiment-Analyse aktualisiert werden? (60-7200 Sekunden)</div>
-                </div>
-
-            </div>
-            
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-thermometer-half" aria-hidden="true"></i></span> DHT Konfiguration</h2>
-            </div>
-            <div class="alert alert-info">
-                <p>Wenn du einen DHT Temperatur- und Feuchtigkeitssensor verwendest, kannst du ihn hier aktivieren und das Update-Intervall festlegen.</p>
-            </div>
-            <div class="flex">
-                <label for="dht-enabled">DHT Sensor vorhanden</label>
-                <label class="switch">
-                    <input type="checkbox" id="dht-enabled" aria-label="DHT Sensor aktivieren/deaktivieren">
-                    <span class="slider"></span>
-                </label>
-            </div>
-
-            <div class="form-group">
-                <label for="dht-interval">DHT Update Intervall (Sekunden)</label>
-                <input type="number" id="dht-interval" name="dht-interval" min="10" max="3600" aria-describedby="dht-interval-help">
-                <div class="help-text" id="dht-interval-help">Wie oft sollen Temperatur und Luftfeuchtigkeit aktualisiert werden? (10-3600 Sekunden)</div>
-            </div>
-
-            <div class="buttons">
-                <button class="btn btn-success" onclick="saveAPISettings()" aria-label="API-Einstellungen speichern">
-                    <i class="fas fa-save" aria-hidden="true"></i> Speichern
-                </button>
-                <button class="btn btn-warning" onclick="testAPI()" aria-label="API-Verbindung testen">
-                    <span id="test-spinner"></span><i class="fas fa-vial" aria-hidden="true"></i> API testen
-                </button>
-            </div>
-        </div>
-    </div>
-
-
-    <!-- Farben Tab -->
-    <div id="colors-tab" class="tab-content" role="tabpanel" aria-labelledby="colors-tab">
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-palette" aria-hidden="true"></i></span> Stimmungsfarben konfigurieren</h2>
-            </div>
-            <div class="alert alert-info">
-                <p>Hier kannst du die Farben für die verschiedenen Stimmungsniveaus anpassen. Die Farben repräsentieren die unterschiedlichen Stimmungslagen der Weltlage-Analyse.</p>
-                <p>Wähle für jede Stimmungskategorie eine passende Farbe aus dem Farbwähler.</p>
-            </div>
-            
-            <div id="color-settings" class="color-settings" aria-label="Farbeinstellungen für Stimmungskategorien">
-                <!-- Will be dynamically populated by JavaScript -->
-            </div>
-            
-            <div class="buttons">
-                <button class="btn btn-success" onclick="saveColorSettings()" aria-label="Farbeinstellungen speichern">
-                    <i class="fas fa-save" aria-hidden="true"></i> Speichern
-                </button>
-                <button class="btn" onclick="resetDefaultColors()" aria-label="Auf Standardfarben zurücksetzen">
-                    <i class="fas fa-undo" aria-hidden="true"></i> Standardfarben
-                </button>
-            </div>
-        </div>
-    </div>
-
-
-    <!-- Update Tab -->
-    <div id="ui-update-tab" class="tab-content" role="tabpanel" aria-labelledby="ui-update-tab">
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-cloud-arrow-down" aria-hidden="true"></i></span> Online-Update</h2>
-            </div>
-
-            <div class="alert alert-info">
-                <p>Aktuelle Version: <strong id="online-current-version">—</strong></p>
-            </div>
-
-            <div class="section">
-                <div id="update-check-result" class="alert" style="display:none"></div>
-
-                <div class="help-text" id="update-last-check" style="margin-bottom:12px"></div>
-
-                <div class="form-group">
-                    <label class="switch-label" for="update-check-enabled">
-                        <input type="checkbox" id="update-check-enabled" onchange="saveUpdateSettings()">
-                        Stündlich nach Updates suchen
-                    </label>
-                    <div class="help-text">
-                        Das Gerät fragt beim Backend nach freigegebenen Versionen.
-                        Installiert wird nur auf Klick.
-                    </div>
-                </div>
-
-                <div id="online-update-actions">
-                    <button class="btn" id="check-update-btn" onclick="checkForUpdateNow()">
-                        <i class="fas fa-magnifying-glass" aria-hidden="true"></i> Jetzt nach Update suchen
-                    </button>
-                    <button class="btn btn-success" id="install-update-btn"
-                            onclick="installOnlineUpdate()" style="display:none">
-                        <i class="fas fa-download" aria-hidden="true"></i> Installieren
-                    </button>
-                    <a class="btn btn-secondary" id="release-notes-link" href="#" target="_blank"
-                       rel="noopener noreferrer" style="display:none">
-                        <i class="fas fa-list" aria-hidden="true"></i> Was ist neu?
-                    </a>
-                </div>
-
-                <div id="online-update-progress" class="update-progress-wrapper" style="display:none">
-                    <div id="online-update-step" class="update-step">Update wird vorbereitet…</div>
-                    <div class="upload-progress">
-                        <div class="upload-progress-bar" id="online-update-bar" style="width:0%">0%</div>
-                    </div>
-                    <div class="help-text" id="online-update-detail">
-                        Bitte nicht unterbrechen und das Gerät nicht vom Strom trennen.
-                    </div>
-                </div>
-            </div>
+        <div class="field">
+          <label for="wifi-pass">Passwort</label>
+          <input type="password" id="wifi-pass" name="wifi-pass" autocomplete="off">
+          <p class="help">Bei offenen Netzen leer lassen.</p>
         </div>
 
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-rocket" aria-hidden="true"></i></span> Update aus Datei</h2>
-            </div>
-            <div class="alert alert-info">
-                <p>Aktuelle Version: <strong id="current-version">—</strong></p>
-            </div>
-
-            <div class="section">
-                <p>Für den Fall, dass das Online-Update nicht greift: Dateien selbst auswählen. Das Build-Script erzeugt beide automatisch.</p>
-
-                <div class="form-group">
-                    <label for="ui-file">1. UI-Datei (TGZ)</label>
-                    <div class="custom-file">
-                        <input type="file" id="ui-file" accept=".tgz,.tar.gz" class="custom-file-input"
-                            onchange="document.getElementById('ui-file-label').textContent=this.files[0]?this.files[0].name:'UI-Datei wählen'; checkUpdateReady()">
-                        <label for="ui-file" class="custom-file-label" id="ui-file-label">UI-Datei wählen</label>
-                    </div>
-                    <div class="help-text">Format: UI-X.X-AuraOS.tgz</div>
-                </div>
-
-                <div class="form-group">
-                    <label for="fw-file">2. Firmware-Datei (BIN)</label>
-                    <div class="custom-file">
-                        <input type="file" id="fw-file" accept=".bin" class="custom-file-input"
-                            onchange="document.getElementById('fw-file-label').textContent=this.files[0]?this.files[0].name:'Firmware wählen'; checkUpdateReady()">
-                        <label for="fw-file" class="custom-file-label" id="fw-file-label">Firmware wählen</label>
-                    </div>
-                    <div class="help-text">Format: Firmware-X.X-AuraOS.bin</div>
-                </div>
-
-                <div id="update-progress" class="update-progress-wrapper" style="display:none">
-                    <div id="update-step" class="update-step">Warte...</div>
-                    <div class="upload-progress">
-                        <div class="upload-progress-bar" id="update-bar">0%</div>
-                    </div>
-                    <div class="help-text" id="update-status"></div>
-                </div>
-
-                <button class="btn btn-success" id="update-btn" onclick="startFullUpdate()" disabled>
-                    <i class="fas fa-rocket" aria-hidden="true"></i> Update starten
-                </button>
-            </div>
-
-            <div class="section">
-                <div class="alert alert-warning">
-                    <strong>Hinweis:</strong>
-                    <ul>
-                        <li>Zuerst wird die UI aktualisiert, dann die Firmware geflasht</li>
-                        <li>Das Gerät startet nach dem Firmware-Update automatisch neu</li>
-                        <li>Unterbreche den Vorgang nicht!</li>
-                    </ul>
-                </div>
-            </div>
+        <div class="actions">
+          <button class="btn" type="button" onclick="saveWiFiSettings()">Speichern und verbinden</button>
         </div>
-    </div>
-
-    <script>
-    function checkUpdateReady() {
-        var hasUi = document.getElementById('ui-file').files.length > 0;
-        var hasFw = document.getElementById('fw-file').files.length > 0;
-        document.getElementById('update-btn').disabled = !(hasUi && hasFw);
-    }
-
-    function startFullUpdate() {
-        if (!confirm('Update starten? Zuerst UI, dann Firmware. Gerät startet danach neu.')) return;
-
-        var uiFile = document.getElementById('ui-file').files[0];
-        var fwFile = document.getElementById('fw-file').files[0];
-        var btn = document.getElementById('update-btn');
-        var progress = document.getElementById('update-progress');
-        var step = document.getElementById('update-step');
-        var bar = document.getElementById('update-bar');
-        var status = document.getElementById('update-status');
-
-        btn.disabled = true;
-        progress.style.display = 'block';
-
-        // Schritt 1/2: UI Upload
-        step.textContent = 'Schritt 1/2: UI-Installation...';
-        status.textContent = 'Lade UI-Dateien hoch...';
-        bar.style.width = '0%'; bar.textContent = '0%';
-
-        doUpload('/ui-upload', uiFile, 'ui-file', bar, function(ok, msg) {
-            if (!ok) {
-                step.textContent = 'Fehler bei Schritt 1/2';
-                status.textContent = 'UI-Upload fehlgeschlagen: ' + msg;
-                status.style.color = 'var(--negative-color, red)';
-                btn.disabled = false;
-                return;
-            }
-
-            // Schritt 2/2: Firmware Flash
-            step.textContent = 'Schritt 2/2: Firmware-Flash...';
-            status.textContent = 'Flashe Firmware... Gerät startet danach automatisch neu.';
-            bar.style.width = '0%'; bar.textContent = '0%';
-
-            doUpload('/update', fwFile, 'update', bar, function(fwOk, fwMsg) {
-                if (fwOk) {
-                    step.textContent = 'Update abgeschlossen!';
-                    bar.style.width = '100%'; bar.textContent = '100%';
-                    status.textContent = 'Firmware geflasht. Seite wird in 15 Sekunden neu geladen...';
-                    status.style.color = 'var(--positive-color, green)';
-                    setTimeout(function() { window.location.reload(); }, 15000);
-                } else {
-                    step.textContent = 'Fehler bei Schritt 2/2';
-                    status.textContent = 'Firmware-Flash fehlgeschlagen: ' + fwMsg;
-                    status.style.color = 'var(--negative-color, red)';
-                    btn.disabled = false;
-                }
-            });
-        });
-    }
-
-    function doUpload(url, file, fieldName, barEl, callback) {
-        var xhr = new XMLHttpRequest();
-        var fd = new FormData();
-        fd.append(fieldName, file, file.name);
-
-        // Nur Erfolg, wenn der Upload vor dem Abbruch 100 % erreicht hatte
-        var uploadReached100 = false;
-        xhr.upload.addEventListener('progress', function(e) {
-            if (e.lengthComputable) {
-                var pct = Math.round((e.loaded / e.total) * 100);
-                barEl.style.width = pct + '%';
-                barEl.textContent = pct + '%';
-                if (pct >= 100) { uploadReached100 = true; }
-            }
-        });
-        xhr.addEventListener('load', function() {
-            callback(xhr.status === 200, xhr.responseText);
-        });
-        xhr.addEventListener('error', function() {
-            // Abbruch durch Neustart heißt Erfolg, aber nur nach vollständigem Upload
-            if (url === '/update' && uploadReached100) { callback(true, 'OK'); }
-            else { callback(false, 'Verbindung fehlgeschlagen' + (url === '/update' && !uploadReached100 ? ' (Upload nicht vollständig)' : '')); }
-        });
-        xhr.addEventListener('timeout', function() {
-            if (url === '/update' && uploadReached100) { callback(true, 'OK'); }
-            else { callback(false, 'Timeout' + (url === '/update' && !uploadReached100 ? ' (Upload nicht vollständig)' : '')); }
-        });
-        xhr.timeout = 300000;
-        xhr.open('POST', url);
-        xhr.send(fd);
-    }
-
-    fetch('/api/firmware-version').then(function(r){return r.json();}).then(function(d){
-        document.getElementById('current-version').textContent = d.version || '?.?';
-    }).catch(function(){
-        document.getElementById('current-version').textContent = '?.?';
-    });
-
-    // ===== Online-Update =====
-
-    function showUpdateResult(text, kind) {
-        var box = document.getElementById('update-check-result');
-        if (!box) return;
-        box.textContent = text;
-        box.className = 'alert alert-' + (kind || 'info');
-        box.style.display = 'block';
-    }
-
-    // Zeichnet den Update-Bereich aus dem Status des Geraets
-    function applyUpdateStatus(d) {
-        var cur = document.getElementById('online-current-version');
-        if (cur) cur.textContent = d.current || '?.?';
-
-        var toggle = document.getElementById('update-check-enabled');
-        if (toggle) toggle.checked = !!d.check_enabled;
-
-        // Zeigt, ob die stündliche Suche tatsächlich läuft
-        var lastEl = document.getElementById('update-last-check');
-        if (lastEl) {
-            if (typeof d.last_check_ago_s === 'number') {
-                var s = d.last_check_ago_s;
-                var text;
-                if (s < 90) {
-                    text = 'gerade eben';
-                } else if (s < 5400) {
-                    text = 'vor ' + Math.round(s / 60) + ' Minuten';
-                } else {
-                    text = 'vor ' + Math.round(s / 3600) + ' Stunden';
-                }
-                lastEl.textContent = 'Zuletzt gesucht: ' + text;
-            } else {
-                lastEl.textContent = 'Seit dem Neustart noch nicht gesucht.';
-            }
-        }
-
-        var installBtn = document.getElementById('install-update-btn');
-        var notesLink = document.getElementById('release-notes-link');
-
-        if (d.update_available) {
-            showUpdateResult('Version ' + d.latest + ' steht bereit.', 'success');
-            if (installBtn) installBtn.style.display = '';
-            // Notes liegen nicht auf dem Gerät, der Link führt zum Release
-            if (notesLink && d.release_url) {
-                notesLink.href = d.release_url;
-                notesLink.style.display = '';
-            }
-        } else {
-            if (installBtn) installBtn.style.display = 'none';
-            if (notesLink) notesLink.style.display = 'none';
-        }
-
-        if (d.last_error) {
-            showUpdateResult('Letzter Fehler: ' + d.last_error, 'warning');
-        }
-    }
-
-    function loadUpdateStatus() {
-        fetch('/api/update/status').then(function(r){return r.json();}).then(applyUpdateStatus)
-        .catch(function(){ /* Geraet antwortet nicht — Abschnitt bleibt leer */ });
-    }
-
-    function checkForUpdateNow() {
-        var btn = document.getElementById('check-update-btn');
-        if (btn) { btn.disabled = true; }
-        showUpdateResult('Frage beim Backend nach…', 'info');
-
-        fetch('/api/update/check', { method: 'POST' })
-        .then(function(r){ return r.json(); })
-        .then(function(d){
-            if (btn) btn.disabled = false;
-            if (d.status !== 'success') {
-                showUpdateResult(d.message || 'Prüfung fehlgeschlagen', 'warning');
-                return;
-            }
-            if (d.update_available) {
-                loadUpdateStatus();
-            } else {
-                showUpdateResult('Die installierte Version ist die neueste.', 'info');
-            }
-        })
-        .catch(function(){
-            if (btn) btn.disabled = false;
-            showUpdateResult('Gerät nicht erreichbar', 'warning');
-        });
-    }
-
-    var onlineUpdateTicker = null;
-
-    function setOnlineProgress(percent, step, detail) {
-        var bar = document.getElementById('online-update-bar');
-        if (bar) {
-            var p = Math.max(0, Math.min(100, Math.round(percent)));
-            bar.style.width = p + '%';
-            bar.textContent = p + '%';
-        }
-        if (step) {
-            var s = document.getElementById('online-update-step');
-            if (s) s.textContent = step;
-        }
-        if (detail) {
-            var dEl = document.getElementById('online-update-detail');
-            if (dEl) dEl.textContent = detail;
-        }
-    }
-
-    function stopOnlineTicker() {
-        if (onlineUpdateTicker) {
-            clearInterval(onlineUpdateTicker);
-            onlineUpdateTicker = null;
-        }
-    }
-
-    function installOnlineUpdate() {
-        if (!confirm('Update jetzt installieren? Das Gerät startet danach neu.')) return;
-
-        document.getElementById('online-update-actions').style.display = 'none';
-        document.getElementById('online-update-progress').style.display = 'block';
-        showUpdateResult('Update läuft — bitte nicht unterbrechen.', 'info');
-
-        // Geschätzt (~60 s für 1,3 MB), weil das Gerät beim Flashen keine Statusanfragen beantwortet
-        var started = Date.now();
-        var DOWNLOAD_S = 55;   // Laden + Schreiben
-        var FLASH_S = 12;      // Abschluss und Neustart
-
-        setOnlineProgress(2, 'Verbinde mit dem Backend…',
-                          'Bitte nicht unterbrechen und das Gerät nicht vom Strom trennen.');
-
-        stopOnlineTicker();
-        onlineUpdateTicker = setInterval(function() {
-            var elapsed = (Date.now() - started) / 1000;
-            if (elapsed < DOWNLOAD_S) {
-                // 2 % bis 85 % ueber die Download-Phase
-                setOnlineProgress(2 + (elapsed / DOWNLOAD_S) * 83,
-                                  'Lade und schreibe Firmware…');
-            } else if (elapsed < DOWNLOAD_S + FLASH_S) {
-                setOnlineProgress(85 + ((elapsed - DOWNLOAD_S) / FLASH_S) * 13,
-                                  'Schließe Update ab…');
-            } else {
-                // Bei 98 % stehenbleiben, bis das Gerät bestätigt
-                setOnlineProgress(98, 'Fast fertig…');
-            }
-        }, 500);
-
-        // Großzügig: Download und Flash dauern länger als ein normaler Request
-        var ctrl = new AbortController();
-        var timer = setTimeout(function(){ ctrl.abort(); }, 180000);
-
-        fetch('/api/update/install', { method: 'POST', signal: ctrl.signal })
-        .then(function(r){ return r.json(); })
-        .then(function(d){
-            clearTimeout(timer);
-            stopOnlineTicker();
-            if (d.status === 'success') {
-                setOnlineProgress(100, 'Fertig — das Gerät startet neu.',
-                                  'Die Seite lädt sich in etwa 20 Sekunden von selbst neu.');
-                showUpdateResult(d.message || 'Update installiert', 'success');
-                startRebootCountdown();
-            } else {
-                document.getElementById('online-update-progress').style.display = 'none';
-                document.getElementById('online-update-actions').style.display = '';
-                showUpdateResult(d.message || 'Update fehlgeschlagen', 'warning');
-            }
-        })
-        .catch(function(){
-            clearTimeout(timer);
-            stopOnlineTicker();
-            // Abbruch kann ein Neustart sein, daher keine Fehlermeldung
-            setOnlineProgress(100, 'Verbindung abgebrochen.',
-                              'Falls das Gerät gerade neu startet, ist das normal.');
-            startRebootCountdown();
-        });
-    }
-
-    // Sichtbarer Countdown statt 20 Sekunden Stillstand
-    function startRebootCountdown() {
-        var left = 20;
-        var detail = document.getElementById('online-update-detail');
-        var iv = setInterval(function() {
-            left--;
-            if (detail) {
-                detail.textContent = left > 0
-                    ? 'Gerät startet neu — Seite lädt in ' + left + ' Sekunden…'
-                    : 'Lade neu…';
-            }
-            if (left <= 0) {
-                clearInterval(iv);
-                window.location.href = '/';
-            }
-        }, 1000);
-    }
-
-    function saveUpdateSettings() {
-        var enabled = document.getElementById('update-check-enabled').checked;
-        fetch('/api/update/settings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ check_enabled: enabled })
-        })
-        .then(function(r){ return r.json(); })
-        .then(function(){
-            showUpdateResult(enabled
-                ? 'Automatische Suche aktiviert.'
-                : 'Automatische Suche deaktiviert.', 'info');
-        })
-        .catch(function(){
-            showUpdateResult('Einstellung konnte nicht gespeichert werden', 'warning');
-        });
-    }
-
-    loadUpdateStatus();
-    </script>
-    
-    <!-- Hardware Tab -->
-    <div id="hardware-tab" class="tab-content" role="tabpanel" aria-labelledby="hardware-tab">
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-microchip" aria-hidden="true"></i></span> Hardware Konfiguration</h2>
-            </div>
-            <div class="alert alert-warning">
-                <p>Änderungen an diesen Einstellungen erfordern einen Neustart!</p>
-                <p>Diese Einstellungen beeinflussen die physische Konfiguration des Moodlights. Stelle sicher, dass du die richtigen Pin-Nummern für deine Hardware verwendest.</p>
-            </div>
-            
-            <div class="form-row">
-                <div class="form-col form-group">
-                    <label for="led-pin">LED Pin</label>
-                    <input type="number" id="led-pin" name="led-pin" min="0" max="39" aria-describedby="led-pin-help">
-                    <div class="help-text" id="led-pin-help">GPIO-Pin, an dem die NeoPixel LEDs angeschlossen sind</div>
-                </div>
-                
-                <div class="form-col form-group">
-                    <label for="dht-pin">DHT Sensor Pin</label>
-                    <input type="number" id="dht-pin" name="dht-pin" min="0" max="39" aria-describedby="dht-pin-help">
-                    <div class="help-text" id="dht-pin-help">GPIO-Pin, an dem der DHT11/DHT22 Sensor angeschlossen ist</div>
-                </div>
-                
-                <div class="form-col form-group">
-                    <label for="num-leds">Anzahl LEDs</label>
-                    <input type="number" id="num-leds" name="num-leds" min="1" max="300" aria-describedby="num-leds-help">
-                    <div class="help-text" id="num-leds-help">Anzahl der NeoPixel LEDs in der Kette</div>
-                </div>
-            </div>
-            
-            <div class="buttons">
-                <button class="btn btn-success" onclick="saveHardwareSettings()" aria-label="Hardware-Einstellungen speichern und Gerät neustarten">
-                    <i class="fas fa-save" aria-hidden="true"></i> Speichern & Neustarten
-                </button>
-            </div>
+        <div class="actions section">
+          <button class="btn btn-danger" type="button" onclick="resetWiFi()">WLAN-Zugang löschen</button>
         </div>
-    </div>
+      </section>
 
-    <!-- Info Tab -->
-    <div id="about-tab" class="tab-content" role="tabpanel" aria-labelledby="about-tab">
-        <div class="card">
-            <div class="card-header">
-                <h2><span class="card-icon"><i class="fas fa-info-circle" aria-hidden="true"></i></span> Über Moodlight</h2>
-            </div>
-            <div class="alert alert-info">
-                <p>Moodlight ist ein KI-gestütztes Stimmungslicht, das die aktuelle Weltlage anhand von Nachrichtenüberschriftenanalysen visualisiert. Das Licht ändert seine Farbe basierend auf dem Sentiment-Score der aktuellen Nachrichten.</p>
-            </div>
-            <div class="stat-tiles">
-                <div class="stat-tile">
-                    <span class="stat-label">UI Version</span>
-                    <div id="software-version" class="stat-value">-</div>
-                </div>
-                <div class="stat-tile">
-                    <span class="stat-label">Firmware Version</span>
-                    <div id="firmware-version" class="stat-value">-</div>
-                </div>
-                <div class="stat-tile">
-                    <span class="stat-label">ESP Chip</span>
-                    <div id="esp-chip" class="stat-value">-</div>
-                </div>
-                <div class="stat-tile">
-                    <span class="stat-label">MAC-Adresse</span>
-                    <div id="mac-address" class="stat-value">-</div>
-                </div>
-                <div class="stat-tile stat-tile--wide" id="storage-info">
-                    <span class="stat-label">Speichernutzung</span>
-                    <div class="upload-progress">
-                        <div class="upload-progress-bar" id="storage-progress-bar">0%</div>
-                    </div>
-                    <div class="storage-details">
-                        <span><span id="storage-used">0</span> von <span id="storage-total">0</span> belegt (<span id="storage-percent">0</span>%)</span>
-                        <span><span id="storage-free">0</span> frei</span>
-                    </div>
-                </div>
-            </div>
+      <section id="mqtt-tab" class="tab-content panel" role="tabpanel" aria-labelledby="mqtt-h">
+        <h2 class="h2" id="mqtt-h">MQTT</h2>
+        <p class="lead">Verbindet die Lampe mit Home Assistant oder einem anderen MQTT-Broker. Sie meldet Weltlage (Kategorie und Score), Temperatur und Luftfeuchte (mit Sensor) sowie Status, Laufzeit und WLAN-Signal; Licht und Modus lassen sich von dort steuern.</p>
 
-
-            <div class="buttons">
-                <button class="btn" onclick="showAllSettings()" aria-label="Alle gespeicherten Einstellungen anzeigen">
-                    <i class="fas fa-list" aria-hidden="true"></i> Alle Einstellungen anzeigen
-                </button>
-                <button class="btn btn-danger" onclick="if(confirm('Wirklich alle Einstellungen zurücksetzen?')) resetAllSettings()" aria-label="Alle Einstellungen auf Werkseinstellungen zurücksetzen">
-                    <i class="fas fa-trash" aria-hidden="true"></i> Alle Einstellungen zurücksetzen
-                </button>
-                <button class="btn" onclick="window.location.href='/restart'" aria-label="Gerät neustarten">
-                    <i class="fas fa-power-off" aria-hidden="true"></i> Gerät neustarten
-                </button>
-            </div>
+        <div class="row section" style="margin-top:16px">
+          <label for="mqtt-enabled">MQTT verwenden</label>
+          <span class="switch"><input type="checkbox" id="mqtt-enabled"><span class="slider"></span></span>
         </div>
 
-        <div class="card">
-            <h2><span class="card-icon"><i class="fas fa-terminal" aria-hidden="true"></i></span> System Log</h2>
-            <div class="logs" id="logContent" aria-live="polite">Lade Logs...</div>
-            <div class="buttons">
-                <button class="btn" onclick="refreshLog()" aria-label="Logdaten aktualisieren">
-                    <i class="fas fa-sync-alt" aria-hidden="true"></i> Log aktualisieren
-                </button>
+        <div id="mqtt-settings" class="hidden">
+          <div class="field">
+            <label for="mqtt-server">Broker-Adresse</label>
+            <input type="text" id="mqtt-server" name="mqtt-server" autocomplete="off" aria-required="true">
+            <p class="help">IP-Adresse oder Hostname, zum Beispiel die von Home Assistant.</p>
+          </div>
+          <div class="cols">
+            <div class="field">
+              <label for="mqtt-user">Benutzer</label>
+              <input type="text" id="mqtt-user" name="mqtt-user" autocomplete="off">
             </div>
+            <div class="field">
+              <label for="mqtt-pass">Passwort</label>
+              <input type="password" id="mqtt-pass" name="mqtt-pass" autocomplete="off">
+            </div>
+          </div>
+          <p class="help">Beide leer lassen, wenn der Broker keine Anmeldung verlangt.</p>
         </div>
-    </div>
 
-    <script src="/js/script.js"></script>
-    <script src="/js/setup.js"></script>
+        <div class="actions">
+          <button class="btn" type="button" onclick="saveMQTTSettings()">Speichern und neu starten</button>
+        </div>
+      </section>
+
+      <section id="api-tab" class="tab-content panel" role="tabpanel" aria-labelledby="api-h">
+        <h2 class="h2" id="api-h">Abruf und Sensor</h2>
+        <p class="lead">Die Lampe holt die Bewertung der Schlagzeilen, einen Wert von −1 bis +1, von diesem Analyse-Dienst.</p>
+
+        <div class="field">
+          <label for="api-url">Adresse des Analyse-Dienstes</label>
+          <input type="text" id="api-url" name="api-url" placeholder="http://…" aria-describedby="default-api-url">
+          <p class="help" id="default-api-url"></p>
+        </div>
+        <div class="field">
+          <label for="mood-interval">Abruf alle … Sekunden</label>
+          <input type="number" id="mood-interval" name="mood-interval" min="60" max="7200" aria-describedby="mood-interval-help" style="max-width:200px">
+          <p class="help" id="mood-interval-help">60 bis 7200.</p>
+        </div>
+
+        <h3 class="h3 section">Temperatursensor</h3>
+        <div class="row" style="margin-top:8px">
+          <label for="dht-enabled">DHT-Sensor angeschlossen</label>
+          <span class="switch"><input type="checkbox" id="dht-enabled"><span class="slider"></span></span>
+        </div>
+        <div class="field">
+          <label for="dht-interval">Messung alle … Sekunden</label>
+          <input type="number" id="dht-interval" name="dht-interval" min="10" max="3600" aria-describedby="dht-interval-help" style="max-width:200px">
+          <p class="help" id="dht-interval-help">10 bis 3600.</p>
+        </div>
+
+        <div class="actions">
+          <button class="btn" type="button" onclick="saveAPISettings()">Speichern</button>
+          <button class="btn btn-2" type="button" onclick="testAPI()"><span id="test-spinner"></span>Dienst testen</button>
+        </div>
+      </section>
+
+      <section id="colors-tab" class="tab-content panel" role="tabpanel" aria-labelledby="colors-h">
+        <h2 class="h2" id="colors-h">Farben</h2>
+        <p class="lead">Die Farbe, die die Lampe für jede Stufe der Weltlage zeigt.</p>
+        <div id="color-settings" class="color-settings" aria-label="Farbe je Stufe"><p class="small">Farben werden geladen …</p></div>
+        <div class="actions">
+          <button class="btn" type="button" onclick="saveColorSettings()">Farben speichern</button>
+          <button class="btn btn-text" type="button" onclick="resetDefaultColors()">Standardfarben einsetzen</button>
+        </div>
+      </section>
+
+      <section id="ui-update-tab" class="tab-content panel" role="tabpanel" aria-labelledby="upd-h">
+        <h2 class="h2" id="upd-h">Update</h2>
+        <p class="lead">Installiert ist Version <span id="online-current-version">–</span>. <span id="update-last-check"></span></p>
+
+        <div class="row section" style="margin-top:16px">
+          <label for="update-check-enabled">Stündlich nach Updates suchen</label>
+          <span class="switch"><input type="checkbox" id="update-check-enabled" onchange="saveUpdateSettings()"><span class="slider"></span></span>
+        </div>
+        <p class="help">Die Lampe fragt nur nach freigegebenen Versionen. Installiert wird erst auf Klick.</p>
+        <p id="update-check-result" class="alert" style="display:none"></p>
+
+        <div class="actions" id="online-update-actions">
+          <button class="btn" id="install-update-btn" type="button" onclick="installOnlineUpdate()" style="display:none">Update installieren</button>
+          <button class="btn btn-2" id="check-update-btn" type="button" onclick="checkForUpdateNow()">Jetzt suchen</button>
+          <a class="btn btn-text" id="release-notes-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none">Was ist neu?</a>
+        </div>
+
+        <div id="online-update-progress" class="section" style="display:none">
+          <p id="online-update-step" class="h3">Update wird vorbereitet …</p>
+          <div class="upload-progress"><div class="upload-progress-bar" id="online-update-bar">0%</div></div>
+          <p class="help" id="online-update-detail">Nicht unterbrechen und die Lampe nicht vom Strom trennen.</p>
+        </div>
+
+        <h3 class="h3 section" style="margin-top:48px">Update aus Dateien</h3>
+        <p class="note" style="margin-top:4px">Falls das Online-Update nicht greift. Beide Dateien liegen jedem Release bei.</p>
+        <div class="cols">
+          <div class="field">
+            <span class="label">1. Oberfläche (.tgz)</span>
+            <div class="custom-file">
+              <input type="file" id="ui-file" accept=".tgz,.tar.gz" class="custom-file-input"
+                onchange="document.getElementById('ui-file-label').textContent=this.files[0]?this.files[0].name:'Datei wählen'; checkUpdateReady()">
+              <label for="ui-file" class="custom-file-label" id="ui-file-label">Datei wählen</label>
+            </div>
+            <p class="help">UI-X.X-AuraOS.tgz</p>
+          </div>
+          <div class="field">
+            <span class="label">2. Firmware (.bin)</span>
+            <div class="custom-file">
+              <input type="file" id="fw-file" accept=".bin" class="custom-file-input"
+                onchange="document.getElementById('fw-file-label').textContent=this.files[0]?this.files[0].name:'Datei wählen'; checkUpdateReady()">
+              <label for="fw-file" class="custom-file-label" id="fw-file-label">Datei wählen</label>
+            </div>
+            <p class="help">Firmware-X.X-AuraOS.bin</p>
+          </div>
+        </div>
+        <p class="note warn-text" style="margin-top:16px">Erst wird die Oberfläche geschrieben, dann die Firmware; danach startet die Lampe neu. Nicht unterbrechen.</p>
+
+        <div id="update-progress" class="section" style="display:none">
+          <p id="update-step" class="h3">Warte …</p>
+          <div class="upload-progress"><div class="upload-progress-bar" id="update-bar">0%</div></div>
+          <p class="help" id="update-status"></p>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-2" id="update-btn" type="button" onclick="startFullUpdate()" disabled>Dateien installieren</button>
+        </div>
+      </section>
+
+      <section id="hardware-tab" class="tab-content panel" role="tabpanel" aria-labelledby="hw-h">
+        <h2 class="h2" id="hw-h">Hardware</h2>
+        <p class="lead">GPIO-Pins und Länge der LED-Kette. Falsche Pins lassen die Lampe dunkel bleiben; Änderungen wirken nach dem Neustart.</p>
+        <div class="cols">
+          <div class="field">
+            <label for="led-pin">LED-Pin</label>
+            <input type="number" id="led-pin" name="led-pin" min="0" max="39" aria-describedby="led-pin-help">
+            <p class="help" id="led-pin-help">Datenleitung der NeoPixel</p>
+          </div>
+          <div class="field">
+            <label for="dht-pin">Sensor-Pin</label>
+            <input type="number" id="dht-pin" name="dht-pin" min="0" max="39" aria-describedby="dht-pin-help">
+            <p class="help" id="dht-pin-help">DHT11 oder DHT22</p>
+          </div>
+          <div class="field">
+            <label for="num-leds">Anzahl LEDs</label>
+            <input type="number" id="num-leds" name="num-leds" min="1" max="300" aria-describedby="num-leds-help">
+            <p class="help" id="num-leds-help">1 bis 300</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" onclick="saveHardwareSettings()">Speichern und neu starten</button>
+        </div>
+      </section>
+
+      <section id="about-tab" class="tab-content" role="tabpanel" aria-labelledby="about-h">
+        <div class="panel">
+          <h2 class="h2" id="about-h">Gerät</h2>
+          <dl class="facts" style="margin-top:16px">
+            <dt>Oberfläche</dt><dd id="software-version">–</dd>
+            <dt>Firmware</dt><dd id="firmware-version">–</dd>
+            <dt>Chip</dt><dd id="esp-chip">–</dd>
+            <dt>MAC-Adresse</dt><dd id="mac-address" class="mono">–</dd>
+          </dl>
+          <div id="storage-info" class="section" style="margin-top:24px">
+            <div class="row" style="min-height:0"><span class="label" style="margin:0">Dateispeicher</span><span class="small"><span id="storage-free">–</span> frei</span></div>
+            <div class="upload-progress"><div class="upload-progress-bar" id="storage-progress-bar">0%</div></div>
+            <p class="help"><span id="storage-used">–</span> von <span id="storage-total">–</span> belegt (<span id="storage-percent">–</span> %)</p>
+          </div>
+          <div class="actions">
+            <button class="btn btn-2" type="button" onclick="showAllSettings()">Alle Einstellungen anzeigen</button>
+          </div>
+          <div class="actions section">
+            <button class="btn btn-danger" type="button" onclick="if(confirm('Lampe neu starten?')) window.location.href='/restart'">Neu starten</button>
+            <button class="btn btn-danger" type="button" onclick="if(confirm('Wirklich alle Einstellungen zurücksetzen?')) resetAllSettings()">Auf Werkseinstellungen zurücksetzen</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="row wide" style="min-height:0">
+            <h2 class="h2">Protokoll</h2>
+            <button class="btn btn-text" type="button" onclick="refreshLog()" style="margin-right:-12px">Neu laden</button>
+          </div>
+          <pre class="logs" id="logContent" aria-live="polite">Protokoll wird geladen …</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="/js/script.js?v=10"></script>
+<script src="/js/setup.js?v=10"></script>
 </body>
 </html>

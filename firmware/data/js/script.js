@@ -1,19 +1,55 @@
-// Gemeinsame Funktionen für alle Seiten
+// Gemeinsame Funktionen für alle Lampenseiten
 let refreshStatusInterval;
 let refreshLogInterval;
 
-// Dark Mode Toggle
-function toggleDarkMode() {
-  document.body.classList.toggle('dark');
-  localStorage.setItem('darkMode', document.body.classList.contains('dark'));
-  
-  const themeBtn = document.getElementById('theme-btn');
-  if (themeBtn) {
-    themeBtn.innerHTML = document.body.classList.contains('dark') ? '☀️' : '☼';
-  }
+const MOOD_DEFAULT = '#8A94A6';
+const LED_NAMES = ['Sehr negativ', 'Negativ', 'Neutral', 'Positiv', 'Sehr positiv'];
+const LED_DEFAULT_COLORS = ['#FF0000', '#FFA500', '#1E90FF', '#545DF0', '#8A2BE2'];
+
+// Typografisches Minus, damit negative Werte nicht wie Bindestriche wirken
+function fmtNum(v, digits) {
+  if (typeof v !== 'number' || isNaN(v)) return '–';
+  return v.toFixed(digits).replace('-', '\u2212');
 }
 
-// Log aktualisieren
+// ===== Hell/Dunkel =====
+
+function isDark() {
+  const t = document.documentElement.dataset.theme;
+  if (t) return t === 'dark';
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function updateThemeButton() {
+  const btn = document.getElementById('theme-btn');
+  if (btn) btn.textContent = isDark() ? 'Hell' : 'Dunkel';
+}
+
+function toggleDarkMode() {
+  const dark = !isDark();
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  localStorage.setItem('darkMode', dark);
+  updateThemeButton();
+  window.dispatchEvent(new Event('themechange'));
+}
+
+// ===== Lichtpunkt =====
+
+function applyMood(data) {
+  if (!data) return;
+  const root = document.documentElement;
+  const on = !!data.lightOn;
+  root.dataset.light = on ? 'on' : 'off';
+  if (on && data.ledColor) {
+    root.style.setProperty('--mood', data.ledColor);
+    localStorage.setItem('moodColor', data.ledColor);
+  }
+  const v = document.getElementById('version');
+  if (v && data.version && !v.textContent) v.textContent = String(data.version).split(' ')[0];
+}
+
+// ===== Log =====
+
 function refreshLog() {
   fetch('/logs')
     .then(r => r.text())
@@ -43,13 +79,12 @@ function refreshUpdateBanner() {
         banner.style.display = 'none';
         return;
       }
-
       const vEl = document.getElementById('update-banner-version');
       const cEl = document.getElementById('update-banner-current');
       if (vEl) vEl.textContent = data.latest || '?';
       if (cEl) cEl.textContent = data.current || '?';
 
-      // Release-Notes liegen nicht auf dem Gerät — der Link führt zu GitHub
+      // Release-Notes liegen nicht auf dem Gerät, der Link führt zum Release
       const notes = document.getElementById('update-banner-notes');
       if (notes) {
         if (data.release_url) {
@@ -59,16 +94,14 @@ function refreshUpdateBanner() {
           notes.style.display = 'none';
         }
       }
-
       banner.style.display = 'flex';
     })
     .catch(() => {
-      // Ältere Firmware kennt /api/update/status nicht; dann bleibt das Banner aus.
+      // Ältere Firmware kennt /api/update/status nicht; dann bleibt der Hinweis aus.
       banner.style.display = 'none';
     });
 }
 
-// Status aktualisieren
 function refreshStatus() {
   if (refreshStatusInFlight) return;
   refreshStatusInFlight = true;
@@ -76,36 +109,32 @@ function refreshStatus() {
   fetch('/api/status')
     .then(r => r.json())
     .then(data => {
+      applyMood(data);
       updateStats(data);
-      updateLEDs(data);
       updateMood(data);
       updatePercentile(data);
       updateSwitches(data);
-
-      const versionEl = document.getElementById('version');
-      if (versionEl && data.version) {
-        versionEl.textContent = 'v' + data.version;
+    })
+    .catch(err => {
+      console.error('Status error:', err);
+      const cls = document.getElementById('mood-class');
+      if (cls && document.getElementById('mood-value').textContent === '–') {
+        cls.textContent = 'Lampe antwortet nicht';
       }
     })
-    .catch(err => console.error('Status error:', err))
     .finally(() => { refreshStatusInFlight = false; });
 }
 
-// Sentiment aktualisieren
 function refreshSentiment() {
-  const btn = document.querySelector('button[onclick="refreshSentiment()"]');
-  // Eigener Span, weil btn.textContent das Icon löschen würde.
+  const btn = document.getElementById('refresh-btn');
+  // Eigener Span, damit nur die Beschriftung wechselt.
   const label = document.getElementById('refresh-btn-label');
-  if (btn) {
-    btn.disabled = true;
-  }
-  if (label) {
-    label.textContent = "Aktualisiere...";
-  }
+  if (btn) btn.disabled = true;
+  if (label) label.textContent = 'Ruft ab …';
 
   function resetButton() {
     if (btn) btn.disabled = false;
-    if (label) label.textContent = "Aktualisieren";
+    if (label) label.textContent = 'Jetzt abrufen';
   }
 
   fetch('/refresh')
@@ -134,145 +163,62 @@ function refreshSentiment() {
     });
 }
 
-// Statistik-Updates
+// ===== Geräteangaben =====
+
+const CONN_TEXT = { Connected: 'Verbunden', Disconnected: 'Getrennt', Disabled: 'Aus' };
+const STATUS_LED_TEXT = { 1: 'WLAN verbindet', 2: 'Abruf gestört', 3: 'Update läuft', 4: 'MQTT verbindet', 5: 'Einrichtungsmodus' };
+
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+  return el;
+}
+
+function setConn(id, value) {
+  const el = setText(id, CONN_TEXT[value] || value || '–');
+  if (el) el.className = value && value !== 'Connected' ? 'err-text' : '';
+}
+
+// "0d 2h 59m 5s" in Tage, Stunden, Minuten
+function fmtUptime(raw) {
+  const m = /(\d+)d\s+(\d+)h\s+(\d+)m/.exec(raw || '');
+  if (!m) return raw || '–';
+  const d = +m[1], h = +m[2], min = +m[3];
+  const parts = [];
+  if (d) parts.push(d + (d === 1 ? ' Tag' : ' Tagen'));
+  if (h || d) parts.push(h + ' Std.');
+  parts.push(min + ' Min.');
+  return parts.join(' ');
+}
+
 function updateStats(data) {
   if (!data) return;
-  
-  const ids = ['wifi-status', 'mqtt-status', 'uptime', 'rssi', 'heap'];
-  ids.forEach(id => {
+  setConn('wifi-status', data.wifi);
+  setConn('mqtt-status', data.mqtt);
+  setText('rssi', data.rssi ? String(data.rssi).replace('-', '\u2212') : '');
+  setText('uptime', fmtUptime(data.uptime));
+  setText('heap', data.heap || '–');
+
+  const dhtOn = !!data.dhtEnabled;
+  ['dht-row-label', 'dht'].forEach(id => {
     const el = document.getElementById(id);
-    const dataKey = id.replace('-status', '');
-    if (el && data[dataKey] !== undefined) {
-      el.textContent = data[dataKey];
-    }
+    if (el) el.style.display = dhtOn ? '' : 'none';
   });
-  
-  const dhtRow = document.getElementById('dht-row');
-  const dhtEl = document.getElementById('dht');
-  
-  if (dhtRow) {
-    // visibility statt display, damit das Grid nicht umbricht.
-    if (data.dhtEnabled) {
-      dhtRow.style.visibility = 'visible';
-      if (dhtEl && data.dht !== undefined) {
-        dhtEl.textContent = data.dht;
-      }
-    } else {
-      dhtRow.style.visibility = 'hidden';
-    }
-  } else if (dhtEl) {
-    if (data.dhtEnabled && data.dht !== undefined) {
-      dhtEl.textContent = data.dht;
-      dhtEl.style.display = '';
-    } else {
-      dhtEl.style.display = 'none';
-    }
-  }
-  
-  updateIndicator('wifi-ind', data.wifi === 'Connected');
-  updateIndicator('mqtt-ind', data.mqtt === 'Connected');
-}
+  if (dhtOn && data.dht !== undefined) setText('dht', data.dht);
 
-function updateIndicator(id, isOn) {
-  const el = document.getElementById(id);
-  if (el) {
-    el.className = 'badge ' + (isOn ? 'badge-success' : 'badge-danger');
-    el.textContent = isOn ? 'Online' : 'Offline';
-  }
-}
-
-// LED-Updates
-function updateLEDs(data) {
-  if (!data) return;
-  
-  const row = document.getElementById('leds');
-  if (!row) return;
-  
-  if (row.children.length === 0) {
-    for (let i = 0; i < 5; i++) {
-      const led = document.createElement('div');
-      led.className = 'led';
-      led.id = 'led-' + i;
-      row.appendChild(led);
-    }
-  }
-  
-  if (data.ledColor && data.lightOn) {
-    const color = data.ledColor;
-    const statusIdx = 4;
-    
-    for (let i = 0; i < 5; i++) {
-      const led = document.getElementById('led-' + i);
-      if (i === statusIdx && data.statusLedMode !== 0) {
-        led.style.backgroundColor = data.statusLedColor || '#dee2e6';
-      } else {
-        led.style.backgroundColor = color;
-      }
-      led.style.opacity = data.brightness / 255;
-      led.style.boxShadow = `0 0 3px ${color}`;
-    }
-  } else {
-    for (let i = 0; i < 5; i++) {
-      const led = document.getElementById('led-' + i);
-      led.style.backgroundColor = '#dee2e6';
-      led.style.opacity = 0.4;
-      led.style.boxShadow = 'none';
-    }
-  }
-}
-
-// Kategorie-Text (Backend/Firmware-Klartext) -> CSS-Klassenname
-const MOOD_CATEGORY_CLASS_MAP = {
-  'sehr positiv': 'mood-very-positive',
-  'positiv': 'mood-positive',
-  'neutral': 'mood-neutral',
-  'negativ': 'mood-negative',
-  'sehr negativ': 'mood-very-negative'
-};
-
-// Mood-Updates
-function updateMood(data) {
-  if (!data || !data.sentiment) return;
-
-  const value = parseFloat(data.sentiment.split(' ')[0]);
-  const text = document.getElementById('mood-value');
-  const cls = document.getElementById('mood-class');
-  const gauge = document.getElementById('mood-gauge');
-
-  if (text) text.textContent = data.sentiment;
-
-  if (gauge) {
-    gauge.style.width = ((value + 1) / 2 * 100) + '%';
-    gauge.style.backgroundColor = getMoodColor(value);
-  }
-
-  if (cls) {
-    // Kategorie kommt vom Backend ("0.23 (positiv)"); Fallback über ledIndex.
-    const categoryMatch = data.sentiment.match(/\(([^)]+)\)/);
-    const categoryText = categoryMatch ? categoryMatch[1].trim().toLowerCase() : null;
-    const displayName = categoryText ? capitalizeFirst(categoryText) : getMoodClass(value);
-    const className = (categoryText && MOOD_CATEGORY_CLASS_MAP[categoryText])
-      ? MOOD_CATEGORY_CLASS_MAP[categoryText]
-      : getMoodClassName(value);
-
-    cls.textContent = displayName;
-    cls.className = 'mood ' + className;
-  }
+  const led = data.statusLedMode || 0;
+  ['status-led-label', 'status-led'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = led ? '' : 'none';
+  });
+  if (led) setText('status-led', STATUS_LED_TEXT[led] || ('Modus ' + led));
 }
 
 function capitalizeFirst(text) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function getMoodColor(value) {
-  // "Sehr positiv" mit eigener Farbe, sonst von "Positiv" nicht zu unterscheiden.
-  return value >= 0.30 ? '#12b886' :
-         value >= 0.10 ? '#20c997' :
-         value >= -0.20 ? '#6c757d' :
-         value >= -0.50 ? '#f58220' : '#e83e3e';
-}
-
-// Fallback-Ableitung falls das Backend keine Kategorie im erwarteten Format liefert
+// Fallback, falls das Backend keine Kategorie im erwarteten Format liefert
 function getMoodClass(value) {
   return value >= 0.30 ? 'Sehr positiv' :
          value >= 0.10 ? 'Positiv' :
@@ -280,173 +226,164 @@ function getMoodClass(value) {
          value >= -0.50 ? 'Negativ' : 'Sehr negativ';
 }
 
-function getMoodClassName(value) {
-  return value >= 0.30 ? 'mood-very-positive' :
-         value >= 0.10 ? 'mood-positive' :
-         value >= -0.20 ? 'mood-neutral' :
-         value >= -0.50 ? 'mood-negative' : 'mood-very-negative';
+function updateMood(data) {
+  if (!data || !data.sentiment) return;
+  const value = parseFloat(data.sentiment.split(' ')[0]);
+  setText('mood-value', fmtNum(value, 2));
+
+  // Kategorie kommt vom Backend ("0.23 (positiv)").
+  const m = data.sentiment.match(/\(([^)]+)\)/);
+  setText('mood-class', m ? capitalizeFirst(m[1].trim()) : getMoodClass(value));
 }
 
-// Perzentil-Visualisierung
-function updatePercentile(data) {
-  var section = document.getElementById('percentile-section');
-  if (!section || data.percentile === undefined) return;
+// ===== Wochenskala (Übersicht und Statistik) =====
 
+// d: {score, percentile (0..1), ledIndex, ledColors[5], thresholds{p20..p80,fallback}, historical{min,max,median,count}}
+function renderScale(d) {
+  const section = document.getElementById('percentile-section');
+  if (!section || !d.thresholds || !d.historical) return;
   section.style.display = '';
-  var pct = Math.round(data.percentile * 100);
-  var score = parseFloat(data.sentiment.split(' ')[0]);
-  var t = data.thresholds;
-  var h = data.historical;
-  var ledIdx = data.ledIndex || 0;
 
-  document.getElementById('pct-badge').textContent = pct + '. Pzt.';
-  document.getElementById('pct-desc').textContent = 'Der aktuelle Score (' + score.toFixed(2) + ') liegt über ' + pct + ' % der Werte der letzten 7 Tage.';
+  const t = d.thresholds, h = d.historical;
+  const colors = (d.ledColors && d.ledColors.length === 5) ? d.ledColors : LED_DEFAULT_COLORS;
+  const idx = Math.max(0, Math.min(4, d.ledIndex || 0));
+  const pct = Math.round((d.percentile || 0) * 100);
 
-  var range = h.max - h.min;
-  if (range > 0) {
-    var rangeLeft = 0;
-    var rangeRight = 0;
-    var needleLeft = ((score - h.min) / range * 100);
-    needleLeft = Math.max(0, Math.min(100, needleLeft));
+  setText('pct-desc', 'Höher als ' + pct + ' % der Werte der letzten 7 Tage. Das ergibt die Lampenstufe \u201E' + LED_NAMES[idx] + '\u201C.');
+  setText('pct-min', fmtNum(h.min, 2));
+  setText('pct-median', fmtNum(h.median, 2));
+  setText('pct-max', fmtNum(h.max, 2));
+  if (h.count) {
+    setText('pct-count', 'Verglichen mit ' + h.count + ' Werten der letzten 7 Tage, nicht mit der festen Skala von \u22121 bis +1. Die Analyse bewertet Schlagzeilen per KI.');
+  }
 
-    document.getElementById('pct-range').style.left = rangeLeft + '%';
-    document.getElementById('pct-range').style.right = rangeRight + '%';
-    document.getElementById('pct-needle').style.left = needleLeft + '%';
+  const scale = document.getElementById('pct-scale');
+  const range = h.max - h.min;
+  if (scale) {
+    scale.innerHTML = '';
+    if (range > 0) {
+      const cuts = [h.min, t.p20, t.p40, t.p60, t.p80, h.max].map(v => Math.max(h.min, Math.min(h.max, v)));
+      for (let i = 0; i < 5; i++) {
+        const seg = document.createElement('span');
+        seg.style.flexGrow = String(Math.max(0, cuts[i + 1] - cuts[i]));
+        seg.style.background = colors[i];
+        scale.appendChild(seg);
+      }
+      const mark = document.createElement('span');
+      mark.className = 'mark';
+      mark.style.left = Math.max(0, Math.min(100, (d.score - h.min) / range * 100)) + '%';
+      scale.appendChild(mark);
+    }
+  }
 
-    // Schwellwert-Ticks (mood.html-Stil)
-    var ticksEl = document.getElementById('pct-ticks');
-    ticksEl.innerHTML = '';
-    var thresholds = [
-      {v: t.p20, l: 'P20'}, {v: t.p40, l: 'P40'},
-      {v: t.p60, l: 'P60'}, {v: t.p80, l: 'P80'}
+  const fb = document.getElementById('pct-fallback');
+  if (fb) fb.style.display = t.fallback ? '' : 'none';
+
+  const steps = document.getElementById('pct-steps');
+  if (steps) {
+    const ranges = [
+      '< ' + fmtNum(t.p20, 2),
+      fmtNum(t.p20, 2) + ' bis ' + fmtNum(t.p40, 2),
+      fmtNum(t.p40, 2) + ' bis ' + fmtNum(t.p60, 2),
+      fmtNum(t.p60, 2) + ' bis ' + fmtNum(t.p80, 2),
+      '\u2265 ' + fmtNum(t.p80, 2)
     ];
-    thresholds.forEach(function(th) {
-      var pos = ((th.v - h.min) / range * 100);
-      pos = Math.max(0, Math.min(100, pos));
-      var tick = document.createElement('div');
-      tick.style.cssText = 'position:absolute;top:0;width:2px;height:28px;background:rgba(128,128,128,0.35);transform:translateX(-50%);left:' + pos + '%;';
-      ticksEl.appendChild(tick);
-      var label = document.createElement('div');
-      label.style.cssText = 'position:absolute;top:30px;font-size:0.65rem;color:var(--text-muted);transform:translateX(-50%);white-space:nowrap;left:' + pos + '%;';
-      label.textContent = th.l;
-      ticksEl.appendChild(label);
+    steps.innerHTML = '';
+    ranges.forEach((r, i) => {
+      const li = document.createElement('li');
+      if (i === idx) { li.className = 'on'; li.setAttribute('aria-current', 'true'); }
+      const sw = document.createElement('i');
+      sw.style.background = colors[i];
+      li.appendChild(sw);
+      li.appendChild(document.createTextNode(LED_NAMES[i]));
+      const small = document.createElement('small');
+      small.textContent = r;
+      li.appendChild(small);
+      steps.appendChild(li);
     });
   }
+}
 
-  document.getElementById('pct-min').textContent = h.min.toFixed(3);
-  document.getElementById('pct-median').textContent = h.median.toFixed(3);
-  document.getElementById('pct-max').textContent = h.max.toFixed(3);
-  document.getElementById('pct-count').textContent = h.count + ' Datenpunkte in den letzten 7 Tagen';
-
-  // LED-Erklärung — Farben dynamisch aus Einstellungen
-  var ledNames = ['Sehr negativ', 'Negativ', 'Neutral', 'Positiv', 'Sehr positiv'];
-  var ledColors = data.ledColors || ['#FF0000', '#FFA500', '#1E90FF', '#545DF0', '#8A2BE2'];
-  document.getElementById('pct-led-dot').style.background = ledColors[ledIdx];
-  document.getElementById('pct-led-text').innerHTML = 'Das Moodlight zeigt <strong style="color:var(--primary);">' + ledNames[ledIdx] + '</strong> (LED-Index ' + ledIdx + ' = \u201E' + ledNames[ledIdx].toLowerCase() + '\u201C). Der aktuelle Score ist relativ zur letzten Woche im <strong style="color:var(--primary);">' + pct + '. Perzentil</strong>.';
-
-  var rangeEl = document.getElementById('pct-range');
-  if (rangeEl) {
-    rangeEl.style.background = 'linear-gradient(to right, ' + ledColors.join(', ') + ')';
-  }
-
-  document.getElementById('pct-fallback').style.display = t.fallback ? '' : 'none';
-
-  // LED-Farbstufen (jedes Mal neu rendern, da Farben sich ändern können)
-  var stepsEl = document.getElementById('pct-steps');
-  stepsEl.innerHTML = '';
-  var steps = [
-    {name: 'Sehr negativ', range: '< ' + t.p20.toFixed(2) + ' (P20)', color: ledColors[0], idx: 0},
-    {name: 'Negativ', range: t.p20.toFixed(2) + ' – ' + t.p40.toFixed(2) + ' (P40)', color: ledColors[1], idx: 1},
-    {name: 'Neutral', range: t.p40.toFixed(2) + ' – ' + t.p60.toFixed(2) + ' (P60)', color: ledColors[2], idx: 2},
-    {name: 'Positiv', range: t.p60.toFixed(2) + ' – ' + t.p80.toFixed(2) + ' (P80)', color: ledColors[3], idx: 3},
-    {name: 'Sehr positiv', range: '\u2265 ' + t.p80.toFixed(2) + ' (P80)', color: ledColors[4], idx: 4}
-  ];
-  steps.forEach(function(s) {
-    var active = s.idx === ledIdx;
-    var div = document.createElement('div');
-    div.style.cssText = 'background:' + (active ? s.color + '22' : 'var(--surface)') + ';border:2px solid ' + (active ? s.color : 'var(--border)') + ';border-radius:var(--radius);padding:10px;text-align:center;';
-    div.innerHTML = '<div style="width:22px;height:22px;border-radius:50%;background:' + s.color + ';margin:0 auto 6px;"></div>' +
-      '<div style="font-weight:600;font-size:0.82rem;">' + s.name + '</div>' +
-      '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:3px;font-family:monospace;">' + s.range + '</div>';
-    stepsEl.appendChild(div);
+function updatePercentile(data) {
+  if (data.percentile === undefined) return;
+  renderScale({
+    score: parseFloat(data.sentiment.split(' ')[0]),
+    percentile: data.percentile,
+    ledIndex: data.ledIndex,
+    ledColors: data.ledColors,
+    thresholds: data.thresholds,
+    historical: data.historical
   });
 }
 
-// Schalter-Updates
+// ===== Steuerung =====
+
+function showBrightness(v) {
+  setText('brightness-val', Math.round(v / 255 * 100) + ' %');
+}
+
 function updateSwitches(data) {
   if (!data) return;
-
   const lightSwitch = document.getElementById('light-switch');
   const modeSwitch = document.getElementById('mode-switch');
-  const modeText = document.getElementById('mode-text');
   const brightness = document.getElementById('brightness');
-  const brightnessVal = document.getElementById('brightness-val');
 
   if (lightSwitch) {
     lightSwitch.checked = data.lightOn;
-    lightSwitch.disabled = false; // C-MITTEL: erst nach echtem Zustand vom Gerät aktivieren
+    lightSwitch.disabled = false; // erst nach echtem Zustand vom Gerät aktivieren
   }
   if (modeSwitch) {
     modeSwitch.checked = data.mode === 'Auto';
     modeSwitch.disabled = false;
   }
-  if (modeText) modeText.textContent = data.mode;
   // Während des Ziehens überschreibt der Poll den Slider nicht.
-  if (!window.brightnessSliderActive) {
-    if (brightness) brightness.value = data.brightness || 255;
-    if (brightnessVal) brightnessVal.textContent = data.brightness || 255;
+  if (!window.brightnessSliderActive && brightness) {
+    brightness.value = data.brightness || 255;
+    showBrightness(brightness.value);
   }
+  const manual = data.mode !== 'Auto' && data.ledColor ? data.ledColor.toLowerCase() : '';
+  document.querySelectorAll('.color-swatch').forEach(s => {
+    const on = s.dataset.color === manual;
+    s.classList.toggle('active', on);
+    s.setAttribute('aria-pressed', on);
+  });
 }
 
 // Bei Netzwerkfehlern trotzdem refreshStatus(), damit die UI den echten Gerätezustand zeigt.
-function toggleLight() {
-  fetch('/toggle-light')
+function sendAndRefresh(url, what) {
+  fetch(url)
     .then(() => setTimeout(refreshStatus, 300))
     .catch(err => {
-      console.error('toggleLight error:', err);
+      console.error(what + ' error:', err);
       setTimeout(refreshStatus, 300);
     });
 }
 
-function toggleMode() {
-  fetch('/toggle-mode')
-    .then(() => setTimeout(refreshStatus, 300))
-    .catch(err => {
-      console.error('toggleMode error:', err);
-      setTimeout(refreshStatus, 300);
-    });
-}
-
-function setColor(color) {
-  const hexColor = color.replace('#', '');
-  fetch(`/set-color?hex=${hexColor}`)
-    .then(() => setTimeout(refreshStatus, 300))
-    .catch(err => {
-      console.error('setColor error:', err);
-      setTimeout(refreshStatus, 300);
-    });
-}
-
+function toggleLight() { sendAndRefresh('/toggle-light', 'toggleLight'); }
+function toggleMode() { sendAndRefresh('/toggle-mode', 'toggleMode'); }
+function setColor(color) { sendAndRefresh('/set-color?hex=' + color.replace('#', ''), 'setColor'); }
 function setBrightness(value) {
-  document.getElementById('brightness-val').textContent = value;
-  fetch(`/set-brightness?value=${value}`)
-    .then(() => setTimeout(refreshStatus, 300))
-    .catch(err => {
-      console.error('setBrightness error:', err);
-      setTimeout(refreshStatus, 300);
-    });
+  showBrightness(value);
+  sendAndRefresh('/set-brightness?value=' + value, 'setBrightness');
 }
 
-// Initialization
+const SWATCHES = [
+  ['#ffffff', 'Weiß'], ['#e9ecef', 'Hellgrau'], ['#adb5bd', 'Grau'], ['#495057', 'Dunkelgrau'],
+  ['#20c997', 'Grün'], ['#0dcaf0', 'Türkis'], ['#6610f2', 'Violett'], ['#e83e3e', 'Rot']
+];
+
 window.onload = function() {
-  if (localStorage.getItem('darkMode') === 'true') {
-    document.body.classList.add('dark');
-    const themeBtn = document.getElementById('theme-btn');
-    if (themeBtn) themeBtn.innerHTML = '☀️';
+  updateThemeButton();
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (!document.documentElement.dataset.theme) {
+        updateThemeButton();
+        window.dispatchEvent(new Event('themechange'));
+      }
+    });
   }
-  
-  // Nur auf dem Dashboard: mood.html lädt script.js mit, hat aber kein #leds.
-  const isDashboard = document.getElementById('leds') !== null;
+
+  const isDashboard = document.getElementById('weltlage') !== null;
 
   clearInterval(refreshStatusInterval);
   // Log-Polling steuert setup.js je nach aktivem Tab.
@@ -456,20 +393,23 @@ window.onload = function() {
     refreshStatus();
     // Alle 5 s, damit die Lampe nicht unnötig mit Anfragen belastet wird
     refreshStatusInterval = setInterval(refreshStatus, 5000);
-
     // Seltener als der Status, das Gerät sucht ohnehin nur stündlich.
     refreshUpdateBanner();
-    setInterval(refreshUpdateBanner, 300000);  // alle 5 Minuten
+    setInterval(refreshUpdateBanner, 300000);
+  } else {
+    // Auf den übrigen Seiten nur einmal, für Lichtpunkt und Version
+    fetch('/api/status').then(r => r.json()).then(applyMood).catch(() => {});
   }
 
-  const colors = ['#ffffff', '#e9ecef', '#adb5bd', '#495057', '#20c997', '#0dcaf0', '#6610f2', '#e83e3e'];
   const grid = document.getElementById('color-grid');
-  
   if (grid) {
-    colors.forEach(color => {
-      const swatch = document.createElement('div');
+    SWATCHES.forEach(([color, name]) => {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
       swatch.className = 'color-swatch';
       swatch.style.backgroundColor = color;
+      swatch.dataset.color = color;
+      swatch.setAttribute('aria-label', name);
       swatch.onclick = function() {
         document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
         this.classList.add('active');
@@ -478,7 +418,7 @@ window.onload = function() {
       grid.appendChild(swatch);
     });
   }
-  
+
   if (typeof pageInit === 'function') {
     pageInit();
   }
