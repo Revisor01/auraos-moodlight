@@ -17,6 +17,8 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 - Der Statusendpunkt der Stimmungs-API meldet einen Fehler, wenn seit drei
   Aktualisierungen keine neue Analyse gespeichert wurde; der Server erkennt
   eine stehengebliebene Analyse damit selbst.
+- Der Statusendpunkt nennt Zeitpunkt und Grund der letzten gescheiterten Analyse,
+  etwa aufgebrauchtes Guthaben, abgelehnten Schlüssel oder fehlende Verbindung.
 - Debug-Dokumentation für zwei abgeschlossene Diagnosen: spontane ESP32-Neustarts
   (`isRestartRecommended()` prüft Fragmentierung ohne geladene Uptime aus NVS) und
   rhythmisches LED-Pulsieren (`isPulsing` wurde beim Sentiment-Abruf gesetzt)
@@ -69,6 +71,10 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 ### Behoben
 - Ungültige Zeiträume oder Mengen bei der Abfrage des Stimmungsverlaufs führen zu einer verständlichen Fehlermeldung statt zu einem Serverfehler; zu große Zeiträume werden auf zehn Jahre begrenzt.
 - Zu jeder Lampe wird jetzt ihre eigene Netzadresse gespeichert, nicht mehr bei allen dieselbe Adresse des Servers.
+- Bleibt die Stimmungsanalyse stehen, liefert der Server Lampe und Firmware-Updates
+  trotzdem weiter aus; bisher war dann die ganze Schnittstelle nicht erreichbar.
+- Scheitert eine Analyse an einer vorübergehenden Störung, versucht der Server es
+  nach fünf Minuten erneut statt erst zur nächsten regulären Aktualisierung.
 - Erreicht die Lampe den Stimmungsdienst nicht, versucht sie es nach einer, zwei und dann alle fünf Minuten erneut statt erst nach einer halben Stunde.
 - Fällt der Stimmungsdienst aus, behält die Lampe ihre letzte Farbe, statt nach einer Stunde auf Neutral zu wechseln, als wäre die Lage neutral; den Ausfall zeigt das Status-Licht, und Home Assistant meldet die relative Stufe als unbekannt.
 - Ohne Farbstufe vom Stimmungsdienst ordnet die Lampe den Wert nach denselben Grenzen ein wie der Dienst; ein Wert zwischen 0,20 und 0,30 gilt jetzt als „positiv“, nicht als „sehr positiv“.

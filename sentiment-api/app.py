@@ -16,6 +16,7 @@ import threading
 import anthropic
 from anthropic import Anthropic, APIConnectionError, RateLimitError, APIStatusError
 from shared_config import get_sentiment_category
+import analysefehler
 from moodlight_extensions import api_login_required
 from sicherheitsheader import registriere_sicherheitsheader
 from client_ip import ermittle_client_ip
@@ -134,8 +135,10 @@ SENTIMENT_MODEL = "claude-haiku-5-5"
 
 def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
     """Analysiert Headlines per Anthropic API."""
+    analysefehler.merken(None)
     if not anthropic_client:
         logging.error("Anthropic Client nicht verfügbar in analyze_sentiment_claude.")
+        analysefehler.merken(analysefehler.AUTH)
         return None
     if not headlines_batch:
         return []
@@ -216,26 +219,40 @@ def analyze_sentiment_claude(headlines_batch: list) -> Optional[list]:
                 f"Nicht alle Scores geparst! Erwartet: {len(headlines_batch)}, "
                 f"Geparsed: {parsed_count}. Analyse-Zyklus wird verworfen."
             )
+            analysefehler.merken(analysefehler.ANTWORT_UNVOLLSTAENDIG)
             return None
 
         return scores
 
     except APIConnectionError as e:
         logging.error(f"Anthropic API nicht erreichbar: {e}")
+        analysefehler.merken(analysefehler.VERBINDUNG)
         return None
     except RateLimitError as e:
         logging.error(f"Anthropic Rate-Limit erreicht: {e}")
+        analysefehler.merken(analysefehler.RATE_LIMIT)
         return None
     except APIStatusError as e:
-        # Body mitloggen, sonst bleibt die Fehlerursache unsichtbar.
         try:
             response_body = e.response.text
         except Exception:
             response_body = str(e.response)
-        logging.error(f"Anthropic API Fehler {e.status_code}: {response_body}")
+        status_code = getattr(e, 'status_code', None)
+        grund = analysefehler.grund_aus_status(status_code, f"{response_body} {getattr(e, 'message', '')}")
+        analysefehler.merken(grund)
+        if grund == analysefehler.GUTHABEN:
+            logging.error("Anthropic-Guthaben aufgebraucht: keine Analysen, bis das Konto aufgeladen ist.")
+            logging.debug(f"Anthropic API Fehler {status_code}: {response_body}")
+        elif grund == analysefehler.AUTH:
+            logging.error(f"Anthropic lehnt den API-Schlüssel ab ({status_code}): keine Analysen, bis er ersetzt ist.")
+            logging.debug(f"Anthropic API Fehler {status_code}: {response_body}")
+        else:
+            # Body mitloggen, sonst bleibt die Fehlerursache unsichtbar.
+            logging.error(f"Anthropic API Fehler {status_code}: {response_body}")
         return None
     except Exception as e:
         logging.error(f"Unerwarteter Fehler bei der Anthropic Analyse: {e}")
+        analysefehler.merken(analysefehler.SONSTIGES)
         return None
 
 # --- Haupt-Analysefunktion ---
@@ -358,6 +375,20 @@ def get_headlines_per_source(route_default: int) -> int:
 def index():
     return redirect(url_for('dashboard'))
 
+@app.route('/api/live')
+def live_check():
+  """Erreichbarkeit für Container-Healthcheck und Deploy-Prüfung, ohne Alter der Analyse."""
+  # Eine veraltete Analyse darf die API nicht aus dem Routing nehmen; das meldet /api/health.
+  try:
+    from database import get_database
+    erreichbar = get_database().ping()
+  except Exception as e:
+    logging.error(f"Live-Check: Datenbank nicht erreichbar: {e}")
+    erreichbar = False
+  if erreichbar:
+    return jsonify({"status": "ok"}), 200
+  return jsonify({"status": "unavailable"}), 503
+
 @app.route('/api/health')
 def health_check():
   """Health-Check Endpoint mit Datenbank-Verbindungstest."""
@@ -387,16 +418,18 @@ def health_check():
     health["status"] = "unhealthy"
 
   # Nur Verbindung und Schlüssel zu prüfen übersieht einen Worker, der still keine Analysen mehr schreibt.
+  from background_worker import get_background_worker
+  worker = get_background_worker()
   try:
-    from background_worker import get_background_worker
     from gesundheit import analyse_frische
-    worker = get_background_worker()
     intervall = worker.interval_seconds if worker else 1800
     letzte = get_database().get_latest_sentiment()
     frische = analyse_frische(letzte.get("timestamp") if letzte else None, intervall)
   except Exception as e:
     logging.error(f"Health-Check: letzte Analyse nicht lesbar: {e}", exc_info=True)
     frische = {"status": "unhealthy", "error": "letzte Analyse nicht lesbar"}
+  # Nur Zeit und eigener Grund, kein Fehlertext des Anbieters.
+  frische["last_error"] = dict(worker.letzter_fehlschlag) if worker and worker.letzter_fehlschlag else None
   health["checks"]["analysis"] = frische
   if frische["status"] == "unhealthy":
     health["status"] = "unhealthy"
