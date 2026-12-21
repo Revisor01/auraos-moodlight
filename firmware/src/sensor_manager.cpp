@@ -234,6 +234,40 @@ static time_t utcMkTime(struct tm *tmUtc)
     return result;
 }
 
+// Ausfall erkannt: Farbe halten, nur Status-Pixel und HA-Stufe zeigen ihn.
+static void checkSentimentOutage(unsigned long currentMillis)
+{
+    if (!appState.sentimentAPIAvailable ||
+        !sentimentOutageDetected(appState.consecutiveSentimentFailures, MAX_SENTIMENT_FAILURES,
+                                 appState.lastSuccessfulSentimentUpdate, currentMillis,
+                                 SENTIMENT_FALLBACK_TIMEOUT))
+        return;
+
+    appState.sentimentAPIAvailable = false;
+    // Der gehaltene Wert ist kein aktueller Wochenvergleich mehr.
+    appState.relativeLevel = RELATIVE_LEVEL_UNKNOWN;
+
+    if (outageShowsNeutral(appState.initialAnalysisDone))
+    {
+        debug(F("Stimmungsdienst nicht erreichbar, noch kein Wert erhalten: Neutral."));
+        handleSentiment(0.0);
+        appState.currentLedIndex = 2;
+        if (appState.autoMode && appState.lightOn)
+        {
+            updateLEDs();
+        }
+    }
+    else
+    {
+        debug(F("Stimmungsdienst nicht erreichbar: letzter Wert bleibt stehen."));
+    }
+
+    if (appState.autoMode && appState.statusLedMode == 0)
+    {
+        setStatusLED(2);
+    }
+}
+
 // === Rufe Sentiment vom Backend ab (-1 bis +1) ===
 void getSentiment()
 {
@@ -250,26 +284,7 @@ void getSentiment()
         lastIntervalDebug = currentMillis;
     }
 
-    if (appState.sentimentAPIAvailable && appState.lastSuccessfulSentimentUpdate > 0 && currentMillis - appState.lastSuccessfulSentimentUpdate > SENTIMENT_FALLBACK_TIMEOUT)
-    {
-        debug(F("API-Timeout: Kein erfolgreicher Sentiment-Abruf seit über einer Stunde."));
-        debug(F("Wechsel in Neutral-Modus."));
-        appState.sentimentAPIAvailable = false;
-        handleSentiment(0.0);
-        // LED-Index auf Neutral setzen, damit der "Neutral-Modus" auch die LEDs neutral faerbt
-        appState.currentLedIndex = 2;
-        // Neutral ist hier ein Notbehelf, keine gelieferte Stufe — HA bekommt "unbekannt"
-        appState.relativeLevel = RELATIVE_LEVEL_UNKNOWN;
-        if (appState.autoMode && appState.lightOn)
-        {
-            updateLEDs();
-        }
-        // Im Manual-Modus hängt die Lampe nicht an der API, daher kein Fehler-Pixel.
-        if (appState.autoMode)
-        {
-            setStatusLED(2);
-        }
-    }
+    checkSentimentOutage(currentMillis);
 
     if (isUpdating)
         return;
@@ -429,21 +444,7 @@ void getSentiment()
         appState.nextMoodPollDelay = sentimentRetryDelayMs(appState.consecutiveSentimentFailures,
                                                            appState.moodUpdateInterval);
 
-        if (appState.consecutiveSentimentFailures >= MAX_SENTIMENT_FAILURES && appState.sentimentAPIAvailable)
-        {
-            appState.sentimentAPIAvailable = false;
-            debug(F("API nicht erreichbar nach mehreren Fehlversuchen. Wechsel in Neutral-Modus."));
-
-            if (!appState.initialAnalysisDone)
-            {
-                handleSentiment(0.0);
-                // handleSentiment() aktualisiert nur MQTT/HA, nicht die LEDs.
-                if (appState.autoMode && appState.lightOn)
-                {
-                    updateLEDs();
-                }
-            }
-        }
+        checkSentimentOutage(currentMillis);
 
         // Nur im Auto-Modus und ohne WLAN-, MQTT- oder Update-Blinken zu überschreiben.
         if (!appState.sentimentAPIAvailable && appState.autoMode && appState.statusLedMode == 0)
