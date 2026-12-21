@@ -34,6 +34,6 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: Revisor01/workflows/.github/workflows/portainer-deploy.yml@20bd05cfcd9ba14fcc96912d0830ddf1d260252f # 1.5.2
     with:
-      pruef-url: https://analyse.godsapp.de/api/health
+      pruef-url: https://analyse.godsapp.de/api/live
     secrets:
       webhook: ${{ secrets.PORTAINER_WEBHOOK_URL }}

@@ -36,7 +36,7 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:6237/api/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:6237/api/live"]
       interval: 30s
       timeout: 10s
       retries: 3
