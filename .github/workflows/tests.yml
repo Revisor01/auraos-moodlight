@@ -1,6 +1,6 @@
 name: Tests
 
-# Sentiment-API ohne Datenbank, Firmware-Lichtlogik nativ ohne ESP32.
+# Sentiment-API ohne Datenbank, Firmware-Logik nativ und Firmware-Build für den ESP32.
 
 on:
   pull_request:
@@ -38,9 +38,23 @@ jobs:
           FIRMWARE_MIRROR_DIR: ${{ runner.temp }}/firmware
         run: python -m unittest discover -s tests -v
 
+      - name: PlatformIO zwischenspeichern
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.platformio
+            firmware/.pio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
       - name: PlatformIO installieren
         run: pip install platformio
 
       - name: Firmware-Logik testen
         working-directory: firmware
         run: pio test -e native
+
+      # Sonst fällt ein Kompilierfehler erst beim Release-Tag auf.
+      - name: Firmware bauen
+        working-directory: firmware
+        run: pio run -e esp32dev
