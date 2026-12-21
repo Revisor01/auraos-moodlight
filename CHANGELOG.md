@@ -31,6 +31,10 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 ### Geändert
 - Auf dem Handy liegen die Seiten der Lampe hinter einem Menüknopf oben rechts, und der Einstellungsbereich wird über ein Auswahlfeld gewählt statt über eine seitlich wischbare Leiste.
 - Auf dem Handy stehen Formularfelder und Knöpfe untereinander und nichts läuft mehr über den Bildschirmrand.
+- Die Verwaltung des Analyse-Backends hat am Handy ein Menü hinter einem Knopf oben
+  rechts statt einer quer scrollenden Leiste; die Kopfzeile bleibt beim Scrollen stehen.
+- Feeds und Trends erscheinen am Handy als Liste statt als breite Tabelle.
+- Die Projektseite ist jetzt unter moodlicht.de erreichbar; die bisherige Adresse leitet dorthin weiter.
 - Die Projektseite kommt ohne lila Akzente, Farbnebel und Farbverläufe aus: Farbe zeigt nur noch, was die Lampe gerade leuchtet, und die Stimmungsskalen bestehen aus fünf getrennten Stufen.
 - Einstellungen und Übersicht melden Speichern, Testen und Suchen direkt am Knopf
   statt in Browser-Fenstern. Neustart, Zurücksetzen und Updates werden mit einem
@@ -75,6 +79,10 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 
 ### Behoben
 - Wer einen Einstellungsbereich direkt aufruft oder die Seite neu lädt, sieht jetzt dessen gespeicherte Werte statt leerer Felder, etwa bei Hardware.
+- Lange Schlagzeilen, Feed-Adressen und Firmware-Hinweise brechen in der Verwaltung
+  am Handy um, statt die Seite seitlich verschiebbar zu machen.
+- Kann die Verwaltung Feeds, Schlagzeilen oder Einstellungen nicht laden, sagt sie
+  das, statt eine leere Liste zu zeigen.
 
 ### Entfernt
 - `releases/v9.2/AuraOS-9.2.tgz` und `releases/v9.12/RELEASE-NOTES.md` aus dem
