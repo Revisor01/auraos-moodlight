@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Firmware-Spiegel für OTA-Updates."""
 
+import base64
 import hashlib
 import json
 import logging
@@ -30,6 +31,9 @@ SYNC_TOKEN = os.getenv('FIRMWARE_SYNC_TOKEN', '').strip()
 
 # Ein Binary hat ~1,3 MB; mehr deutet auf ein falsches Asset.
 MAX_ASSET_BYTES = 8 * 1024 * 1024
+
+# Eine ECDSA-P-256-Signatur in DER hat höchstens 72 Byte.
+MAX_SIGNATURE_BYTES = 512
 
 # Settings-Keys in der Datenbank
 KEY_RELEASED = 'firmware_released_version'   # Was die Geräte bekommen dürfen
@@ -66,6 +70,7 @@ def _mirror_paths(version: str):
         'dir': base,
         'firmware': base / f'Firmware-{version}-AuraOS.bin',
         'ui': base / f'UI-{version}-AuraOS.tgz',
+        'signature': base / f'Firmware-{version}-AuraOS.bin.sig',
         'meta': base / 'release.json',
     }
 
@@ -83,7 +88,7 @@ def _read_meta(version: str):
         return None
 
 
-def _download_asset(url: str, target: Path) -> tuple:
+def _download_asset(url: str, target: Path, max_bytes: int = MAX_ASSET_BYTES) -> tuple:
     """Lädt ein Release-Asset von GitHub und legt es unter target ab."""
     tmp_fd, tmp_name = tempfile.mkstemp(dir=str(target.parent), suffix='.part')
     os.close(tmp_fd)
@@ -102,9 +107,8 @@ def _download_asset(url: str, target: Path) -> tuple:
                     if not chunk:
                         continue
                     written += len(chunk)
-                    if written > MAX_ASSET_BYTES:
-                        return None, (f"Asset groesser als erlaubt "
-                                      f"({MAX_ASSET_BYTES // 1024 // 1024} MB)")
+                    if written > max_bytes:
+                        return None, f"Asset groesser als erlaubt ({max_bytes} Bytes)"
                     digest.update(chunk)
                     fh.write(chunk)
 
@@ -226,6 +230,23 @@ def register_firmware_endpoints(app):
                 "message": "Datei ist keine ESP32-Firmware (Magic-Byte fehlt)"
             }), 400
 
+        # Ohne Signatur bleibt das Release spiegelbar, weil ältere Lampen nicht prüfen.
+        sig_name = f'{fw_name}.sig'
+        signature_b64 = None
+        paths['signature'].unlink(missing_ok=True)
+        if sig_name in assets:
+            sig_sha, sig_size = _download_asset(
+                assets[sig_name].get('browser_download_url', ''), paths['signature'],
+                max_bytes=MAX_SIGNATURE_BYTES,
+            )
+            if sig_sha is None:
+                # Ein Spiegel ohne die vorhandene Signatur sperrte neue Lampen aus; lieber erneut syncen.
+                logger.error(f"Signatur {version} nicht gespiegelt: {sig_size}")
+                return jsonify({"status": "error", "message": f"Signatur: {sig_size}"}), 502
+            signature_b64 = base64.b64encode(paths['signature'].read_bytes()).decode('ascii')
+        else:
+            logger.warning(f"Firmware {version} hat keine Signatur — neue Lampen installieren sie nicht")
+
         # UI-Archiv ist optional — ein reines Firmware-Release ist zulässig
         ui_sha, ui_size = None, 0
         if ui_name in assets:
@@ -242,7 +263,8 @@ def register_firmware_endpoints(app):
             'release_url': release.get('html_url', ''),
             'published_at': release.get('published_at', ''),
             'mirrored_at': datetime.now(timezone.utc).isoformat(),
-            'firmware': {'name': fw_name, 'size': fw_size, 'sha256': fw_sha},
+            'firmware': {'name': fw_name, 'size': fw_size, 'sha256': fw_sha,
+                         'signature': signature_b64},
             'ui': ({'name': ui_name, 'size': ui_size, 'sha256': ui_sha}
                    if ui_sha else None),
         }
@@ -262,6 +284,7 @@ def register_firmware_endpoints(app):
             "status": "success",
             "version": version,
             "released": False,
+            "signed": signature_b64 is not None,
             "message": f"Version {version} gespiegelt. Freigabe im Admin noetig."
         }), 200
 
@@ -304,6 +327,8 @@ def register_firmware_endpoints(app):
             payload["firmware_url"] = f"/api/firmware/download/{released}/firmware"
             payload["firmware_size"] = fw.get('size', 0)
             payload["firmware_sha256"] = fw.get('sha256', '')
+            if fw.get('signature'):
+                payload["firmware_signature"] = fw['signature']
             if meta.get('ui'):
                 payload["ui_url"] = f"/api/firmware/download/{released}/ui"
                 payload["ui_size"] = (meta.get('ui') or {}).get('size', 0)
@@ -363,6 +388,7 @@ def register_firmware_endpoints(app):
                     "release_url": meta.get('release_url', ''),
                     "firmware_size": (meta.get('firmware') or {}).get('size', 0),
                     "has_ui": bool(meta.get('ui')),
+                    "signed": bool((meta.get('firmware') or {}).get('signature')),
                 })
 
         versions.sort(key=lambda v: _parse_version(v['version']) or (0, 0), reverse=True)

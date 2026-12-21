@@ -14,6 +14,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 ## [Unreleased]
 
 ### Hinzugefügt
+- Der Admin-Bereich zeigt bei jeder gespiegelten Firmware, ob sie signiert ist.
 - Der Statusendpunkt der Stimmungs-API meldet einen Fehler, wenn seit drei
   Aktualisierungen keine neue Analyse gespeichert wurde; der Server erkennt
   eine stehengebliebene Analyse damit selbst.

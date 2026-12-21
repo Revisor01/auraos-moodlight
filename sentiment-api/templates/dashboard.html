@@ -1976,7 +1976,9 @@ async function loadFirmwareVersions() {
                '<strong style="min-width:60px">' + escapeHtml(v.version) + '</strong>' +
                badge +
                '<span class="hint" style="flex:1">' + formatBytes(v.firmware_size) +
-                 (v.has_ui ? ' + UI' : ' (ohne UI)') + notes + '</span>' +
+                 (v.has_ui ? ' + UI' : ' (ohne UI)') +
+                 (v.signed ? ' · signiert' : ' · <strong>unsigniert</strong>, neue Lampen installieren sie nicht') +
+                 notes + '</span>' +
                button +
              '</div>';
     }).join('');
