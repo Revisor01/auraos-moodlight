@@ -16,6 +16,7 @@ class _Sammler(HTMLParser):
         self.ids = set()
         self._im_knopf = False
         self.knopf_text = ''
+        self.skripte = []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -24,6 +25,8 @@ class _Sammler(HTMLParser):
             self.ids.add(a['id'])
         if a.get('id') == 'menueKnopf':
             self._im_knopf = True
+        if tag == 'script':
+            self.skripte.append([a, ''])
 
     def handle_endtag(self, tag):
         if tag == 'button':
@@ -32,6 +35,8 @@ class _Sammler(HTMLParser):
     def handle_data(self, data):
         if self._im_knopf:
             self.knopf_text += data
+        if self.lasttag == 'script' and self.skripte:
+            self.skripte[-1][1] += data
 
 
 class TestAdminMenue(unittest.TestCase):
@@ -70,10 +75,9 @@ class TestAdminMenue(unittest.TestCase):
         self.assertIn('href="/logout"', menue)
 
     def test_menue_skript_steht_im_skript_mit_nonce(self):
-        skripte = re.findall(r'<script([^>]*)>(.*?)</script>', self.html, re.S)
-        mit_menue = [attrs for attrs, inhalt in skripte if "getElementById('menueKnopf')" in inhalt]
+        mit_menue = [a for a, inhalt in self.sammler.skripte if "getElementById('menueKnopf')" in inhalt]
         self.assertEqual(len(mit_menue), 1)
-        self.assertIn('nonce="{{ csp_nonce }}"', mit_menue[0])
+        self.assertEqual(mit_menue[0].get('nonce'), '{{ csp_nonce }}')
 
     def test_keine_inline_handler_im_kopf(self):
         kopf = self.html[self.html.index('<header'):self.html.index('</header>')]
