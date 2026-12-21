@@ -1,6 +1,7 @@
 #include "sensor_manager.h"
 #include "led_controller.h"
 #include "relative_level_logic.h"
+#include "sentiment_fallback_logic.h"
 #include "debug.h"
 #include "MoodlightUtils.h"
 #include <ArduinoJson.h>
@@ -273,7 +274,8 @@ void getSentiment()
     if (isUpdating)
         return;
 
-    if (!(currentMillis - appState.lastMoodUpdate >= effectiveDelay || !appState.initialAnalysisDone))
+    if (!sentimentPollDue(currentMillis - appState.lastMoodUpdate, effectiveDelay,
+                          appState.initialAnalysisDone, appState.consecutiveSentimentFailures))
         return;
 
     debug(F("Starte Sentiment-Abruf..."));
@@ -424,8 +426,8 @@ void getSentiment()
         debug(F("Sentiment Update fehlgeschlagen"));
         appState.consecutiveSentimentFailures++;
 
-        // Bei API-Ausfall garantiert auf konfiguriertes moodUpdateInterval zurückfallen
-        appState.nextMoodPollDelay = 0;
+        appState.nextMoodPollDelay = sentimentRetryDelayMs(appState.consecutiveSentimentFailures,
+                                                           appState.moodUpdateInterval);
 
         if (appState.consecutiveSentimentFailures >= MAX_SENTIMENT_FAILURES && appState.sentimentAPIAvailable)
         {

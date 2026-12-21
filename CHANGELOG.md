@@ -66,6 +66,9 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   Tracking — `releases/` steht in der .gitignore, die Binaries hängen an den
   GitHub-Releases, die Release-Notes sind in diesen CHANGELOG übernommen
 
+### Behoben
+- Erreicht die Lampe den Stimmungsdienst nicht, versucht sie es nach einer, zwei und dann alle fünf Minuten erneut statt erst nach einer halben Stunde.
+
 ### Sicherheit
 - Die Anmeldung im Dashboard gilt nur noch über eine verschlüsselte Verbindung. Wer das Dashboard über http öffnet, muss auf https wechseln.
 - Die Sperre nach falschen Passwörtern im Dashboard gilt jetzt je Absender. Bisher sperrten fünf Fehlversuche von irgendwem die Anmeldung für alle.
