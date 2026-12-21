@@ -35,6 +35,9 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 - Die Einrichtungsseite lädt keine Schriften und Icons mehr aus dem Internet und
   funktioniert damit auch im Einrichtungs-WLAN der Lampe vollständig; Zoomen am
   Handy ist wieder möglich.
+- Anmeldung, Dashboard und Feed-Verwaltung des Analyse-Backends sind neu gestaltet:
+  ruhige Flächen in Hell und Dunkel, die aktuelle Lage als großer Wert mit
+  Wochenskala, Bereiche direkt über die Navigation erreichbar.
 - Neue Lizenz: GNU AGPL v3.0 statt MIT: Wer die Software verändert und anderen bereitstellt, auch als Webdienst, legt seine Änderungen offen. Eine kommerzielle Lizenz gibt es auf Anfrage.
 - Meilenstein-Audits nach `.planning/milestones/` verschoben
 - GSD-Konfiguration: Worktrees deaktiviert (`use_worktrees: false`)

@@ -3,323 +3,58 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AuraOS - Feed-Verwaltung</title>
-  <style>
-    :root {
-      --primary: #8A2BE2;
-      --secondary: #1E90FF;
-      --bg: #f8f9fa;
-      --surface: #ffffff;
-      --text: #2c3e50;
-      --text-muted: #6c757d;
-      --border: #e9ecef;
-      --shadow: rgba(0,0,0,0.1);
-      --danger: #dc3545;
-      --success: #28a745;
-      --warning: #ffc107;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      min-height: 100vh;
-    }
-
-    header {
-      background: linear-gradient(135deg, var(--primary), var(--secondary));
-      color: white;
-      padding: 2rem;
-    }
-
-    header h1 {
-      font-size: 1.8rem;
-      margin-bottom: 0.25rem;
-    }
-
-    header p {
-      opacity: 0.85;
-      font-size: 0.95rem;
-    }
-
-    .back-link {
-      display: inline-block;
-      margin-top: 0.75rem;
-      color: rgba(255,255,255,0.85);
-      text-decoration: none;
-      font-size: 0.875rem;
-      border: 1px solid rgba(255,255,255,0.4);
-      padding: 4px 12px;
-      border-radius: 4px;
-      transition: background 0.15s;
-    }
-
-    .back-link:hover {
-      background: rgba(255,255,255,0.15);
-    }
-
-    .logout-link {
-      display: inline-block;
-      margin-top: 0.75rem;
-      color: rgba(255,255,255,0.85);
-      text-decoration: none;
-      font-size: 0.875rem;
-      border: 1px solid rgba(255,255,255,0.4);
-      padding: 4px 12px;
-      border-radius: 4px;
-      float: right;
-    }
-    .logout-link:hover {
-      background: rgba(255,255,255,0.15);
-    }
-
-    main {
-      max-width: 1100px;
-      margin: 2rem auto;
-      padding: 0 1rem;
-    }
-
-    section {
-      background: var(--surface);
-      border-radius: 8px;
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
-      box-shadow: 0 2px 8px var(--shadow);
-    }
-
-    h2 {
-      font-size: 1.1rem;
-      margin-bottom: 1rem;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .count-badge {
-      background: var(--primary);
-      color: white;
-      font-size: 0.75rem;
-      padding: 2px 8px;
-      border-radius: 12px;
-      font-weight: normal;
-    }
-
-    /* Formular */
-    #addForm {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: flex-start;
-    }
-
-    #addForm input {
-      padding: 8px 12px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      font-size: 0.9rem;
-      color: var(--text);
-      font-family: inherit;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-
-    #addForm input:focus {
-      border-color: var(--primary);
-    }
-
-    #feedName {
-      width: 180px;
-    }
-
-    #feedUrl {
-      flex: 1;
-      min-width: 300px;
-    }
-
-    #addBtn {
-      padding: 8px 18px;
-      background: var(--primary);
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 0.9rem;
-      font-family: inherit;
-      white-space: nowrap;
-      transition: background 0.15s;
-    }
-
-    #addBtn:hover:not(:disabled) {
-      background: #7425c9;
-    }
-
-    #addBtn:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
-
-    /* Meldungen */
-    .error-msg {
-      background: #fdecea;
-      color: var(--danger);
-      padding: 10px;
-      border-radius: 4px;
-      margin-top: 8px;
-      font-size: 0.875rem;
-    }
-
-    .success-msg {
-      background: #eafaf1;
-      color: var(--success);
-      padding: 10px;
-      border-radius: 4px;
-      margin-top: 8px;
-      font-size: 0.875rem;
-    }
-
-    /* Tabelle */
-    #tableWrapper {
-      overflow-x: auto;
-      transition: opacity 0.15s;
-    }
-
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      font-size: 0.9rem;
-    }
-
-    thead th {
-      background: var(--primary);
-      color: white;
-      padding: 12px 14px;
-      text-align: left;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    thead th:first-child {
-      border-radius: 4px 0 0 0;
-    }
-
-    thead th:last-child {
-      border-radius: 0 4px 0 0;
-    }
-
-    tbody td {
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: middle;
-    }
-
-    tbody tr:nth-child(even) {
-      background: #fafafa;
-    }
-
-    tbody tr:hover {
-      background: #f0f0f0;
-    }
-
-    tbody tr:last-child td {
-      border-bottom: none;
-    }
-
-    tbody td a {
-      color: var(--secondary);
-      text-decoration: none;
-      word-break: break-all;
-    }
-
-    tbody td a:hover {
-      text-decoration: underline;
-    }
-
-    .error-count {
-      color: var(--danger);
-      font-weight: bold;
-    }
-
-    /* Loeschen-Button */
-    .btn-delete {
-      background: var(--danger);
-      color: white;
-      border: none;
-      padding: 4px 12px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 0.8rem;
-      font-family: inherit;
-      transition: background 0.15s;
-    }
-
-    .btn-delete:hover:not(:disabled) {
-      background: #c0392b;
-    }
-
-    .btn-delete:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    /* Leerstatus und Loading */
-    #emptyMsg,
-    #loadingMsg {
-      color: var(--text-muted);
-      font-style: italic;
-      padding: 1rem 0;
-      font-size: 0.9rem;
-    }
-  </style>
+  <title>Moodlight · Feeds</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22%238A94A6%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/moodlight.css') }}">
 </head>
 <body>
-  <header>
-    <h1>AuraOS &mdash; Feed-Verwaltung</h1>
-    <p>RSS-Feeds konfigurieren die Weltlage-Analyse</p>
-    <a href="/" class="back-link">zurueck zur API</a>
-    <a href="/logout" class="logout-link">Abmelden</a>
+  <header class="kopf">
+    <a href="/" class="back-link"><span class="lichtpunkt" aria-hidden="true"></span>Moodlight</a>
+    <nav class="navi" aria-label="Bereiche">
+      <a href="/dashboard#uebersicht">Übersicht</a>
+      <a href="/dashboard#schlagzeilen">Schlagzeilen</a>
+      <a href="/feeds" aria-current="page">Feeds</a>
+      <a href="/dashboard#trends">Trends</a>
+      <a href="/dashboard#einstellungen">Einstellungen</a>
+    </nav>
+    <a class="abmelden" href="/logout">Abmelden</a>
   </header>
 
-  <main>
-    <!-- Hinzufuegen-Formular -->
-    <section class="add-feed">
-      <h2>Feed hinzufuegen</h2>
-      <form id="addForm">
-        <input type="text" id="feedName" placeholder="Name (z.B. Spiegel)" required>
-        <input type="url" id="feedUrl" placeholder="https://www.spiegel.de/schlagzeilen/tops/index.rss" required>
-        <button type="submit" id="addBtn">Hinzufuegen</button>
+  <main class="seite stapel">
+    <section class="flaeche" aria-labelledby="neuTitel">
+      <h1 class="abschnitt-titel" id="neuTitel">Feed hinzufügen</h1>
+      <form id="addForm" class="feed-formular">
+        <div class="feld">
+          <label for="feedName">Name</label>
+          <input class="eingabe" type="text" id="feedName" placeholder="Tagesschau" required>
+        </div>
+        <div class="feld">
+          <label for="feedUrl">Adresse des RSS-Feeds</label>
+          <input class="eingabe" type="url" id="feedUrl" placeholder="https://www.tagesschau.de/index~rss2.xml" required>
+        </div>
+        <button class="knopf" type="submit" id="addBtn">Feed hinzufügen</button>
       </form>
-      <div id="addError" class="error-msg" hidden></div>
-      <div id="addSuccess" class="success-msg" hidden></div>
+      <p id="addError" class="meldung fehler" role="alert" hidden></p>
+      <p id="addSuccess" class="meldung ok" role="status" hidden></p>
     </section>
 
-    <!-- Feed-Tabelle -->
-    <section class="feed-list">
-      <h2>Aktive Feeds <span id="feedCount" class="count-badge"></span></h2>
-      <div id="tableWrapper">
+    <section class="flaeche" aria-labelledby="listeTitel">
+      <h2 class="abschnitt-titel" id="listeTitel">Feeds <span id="feedCount" class="anzahl"></span></h2>
+      <div id="tableWrapper" class="tabelle-huelle">
         <table id="feedTable">
           <thead>
             <tr>
               <th>Name</th>
-              <th>URL</th>
-              <th>Letzter Fetch</th>
-              <th>Fehler</th>
-              <th>Aktion</th>
+              <th>Adresse</th>
+              <th>Zuletzt abgerufen</th>
+              <th class="rechts">Fehler</th>
+              <th><span hidden>Aktion</span></th>
             </tr>
           </thead>
-          <tbody id="feedBody">
-            <!-- per JS befuellt -->
-          </tbody>
+          <tbody id="feedBody"></tbody>
         </table>
-        <p id="emptyMsg" hidden>Noch keine Feeds vorhanden.</p>
-        <p id="loadingMsg">Lade Feeds...</p>
+        <p id="emptyMsg" class="leer" hidden>Noch keine Feeds. Oben den ersten hinzufügen.</p>
+        <p id="loadingMsg" class="leer">Feeds werden geladen …</p>
       </div>
     </section>
   </main>
@@ -329,7 +64,7 @@
     const API = '/api/moodlight/feeds';
 
     function formatDate(iso) {
-      if (!iso) return '&mdash;';
+      if (!iso) return '—';
       const d = new Date(iso);
       return d.toLocaleString('de-DE', {
         day: '2-digit', month: '2-digit', year: 'numeric',
@@ -343,7 +78,12 @@
     }
 
     function truncateUrl(url) {
-      return url.length > 60 ? url.slice(0, 57) + '...' : url;
+      return url.length > 60 ? url.slice(0, 57) + '…' : url;
+    }
+
+    function zeigeLeer(leer) {
+      document.getElementById('emptyMsg').hidden = !leer;
+      document.getElementById('feedTable').hidden = leer;
     }
 
     async function loadFeeds() {
@@ -354,7 +94,7 @@
         const feeds = data.feeds || [];
 
         document.getElementById('feedCount').textContent = feeds.length;
-        document.getElementById('emptyMsg').hidden = feeds.length > 0;
+        zeigeLeer(feeds.length === 0);
 
         const tbody = document.getElementById('feedBody');
         tbody.innerHTML = '';
@@ -364,9 +104,9 @@
           tr.innerHTML =
             '<td>' + escapeHtml(feed.name) + '</td>' +
             '<td>' + htmlLink(feed.url, truncateUrl(feed.url || '')) + '</td>' +
-            '<td>' + formatDate(feed.last_fetched_at) + '</td>' +
-            '<td class="' + (feed.error_count > 0 ? 'error-count' : '') + '">' + escapeHtml(feed.error_count) + '</td>' +
-            '<td><button class="btn-delete" data-id="' + escapeHtml(feed.id) + '" data-name="' + escapeHtml(feed.name) + '">Loeschen</button></td>';
+            '<td class="zahl">' + formatDate(feed.last_fetched_at) + '</td>' +
+            '<td class="zahl rechts' + (feed.error_count > 0 ? ' error-count' : '') + '">' + escapeHtml(feed.error_count) + '</td>' +
+            '<td class="rechts"><button type="button" class="knopf gefahr btn-delete" data-id="' + escapeHtml(feed.id) + '" data-name="' + escapeHtml(feed.name) + '">Löschen</button></td>';
           tbody.appendChild(tr);
         });
 
@@ -380,14 +120,12 @@
         console.error('Fehler beim Laden der Feeds:', e);
       } finally {
         setLoading(false);
-        document.getElementById('loadingMsg').hidden = true;
       }
     }
 
-    // Feed loeschen (kein confirm-Dialog)
     async function deleteFeed(id, name) {
       const btn = document.querySelector('.btn-delete[data-id="' + id + '"]');
-      if (btn) { btn.disabled = true; btn.textContent = '...'; }
+      if (btn) { btn.disabled = true; btn.textContent = 'Löscht …'; }
 
       try {
         const res = await fetch(API + '/' + id, { method: 'DELETE' });
@@ -396,16 +134,15 @@
           if (row) row.remove();
           const count = document.getElementById('feedCount');
           count.textContent = parseInt(count.textContent || '0') - 1;
-          const tbody = document.getElementById('feedBody');
-          document.getElementById('emptyMsg').hidden = tbody.children.length > 0;
+          zeigeLeer(document.getElementById('feedBody').children.length === 0);
         } else {
           const data = await res.json();
           alert('Fehler: ' + (data.message || 'Unbekannter Fehler'));
-          if (btn) { btn.disabled = false; btn.textContent = 'Loeschen'; }
+          if (btn) { btn.disabled = false; btn.textContent = 'Löschen'; }
         }
       } catch (e) {
-        console.error('Fehler beim Loeschen:', e);
-        if (btn) { btn.disabled = false; btn.textContent = 'Loeschen'; }
+        console.error('Fehler beim Löschen:', e);
+        if (btn) { btn.disabled = false; btn.textContent = 'Löschen'; }
       }
     }
 
@@ -418,7 +155,7 @@
       errorEl.hidden = true;
       successEl.hidden = true;
       addBtn.disabled = true;
-      addBtn.textContent = 'Pruefe URL...';
+      addBtn.textContent = 'Prüfe Adresse …';
 
       const name = document.getElementById('feedName').value.trim();
       const url = document.getElementById('feedUrl').value.trim();
@@ -432,21 +169,21 @@
         const data = await res.json();
 
         if (res.status === 201) {
-          successEl.textContent = 'Feed "' + name + '" erfolgreich hinzugefuegt.';
+          successEl.textContent = '„' + name + '“ hinzugefügt.';
           successEl.hidden = false;
           document.getElementById('feedName').value = '';
           document.getElementById('feedUrl').value = '';
-          await loadFeeds(); // Tabelle aktualisieren
+          await loadFeeds();
         } else {
-          errorEl.textContent = data.message || 'Fehler beim Hinzufuegen.';
+          errorEl.textContent = data.message || 'Feed konnte nicht hinzugefügt werden.';
           errorEl.hidden = false;
         }
       } catch (e) {
-        errorEl.textContent = 'Netzwerkfehler — API nicht erreichbar.';
+        errorEl.textContent = 'Dienst nicht erreichbar. Später erneut versuchen.';
         errorEl.hidden = false;
       } finally {
         addBtn.disabled = false;
-        addBtn.textContent = 'Hinzufuegen';
+        addBtn.textContent = 'Feed hinzufügen';
       }
     });
 
