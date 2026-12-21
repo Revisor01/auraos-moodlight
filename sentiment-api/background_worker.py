@@ -6,6 +6,7 @@ import time
 from threading import Thread, Event, Lock
 from datetime import datetime, timezone
 import analysefehler
+import feedabruf
 from database import get_database, get_cache
 from shared_config import get_sentiment_category
 from shared_config import CACHE_KEY_CURRENT, CACHE_KEY_CURRENT_LEGACY
@@ -244,48 +245,6 @@ class SentimentUpdateWorker:
         logger.info(f"=== Update abgeschlossen in {ergebnis['duration_seconds']:.2f}s ===")
         return None
 
-    @staticmethod
-    def _fetch_single_feed(feed_row: dict, num_headlines_per_source: int) -> tuple:
-        """Holt Headlines von einem einzelnen Feed, ausgelagert für den ThreadPoolExecutor."""
-        import feedparser
-        import requests
-
-        source = feed_row['name']
-        url = feed_row['url']
-        entries = []
-        try:
-            try:
-                response = requests.get(url, timeout=10, headers={'User-Agent': 'WorldMoodAnalyzer/2.0'})
-                response.raise_for_status()
-                feed = feedparser.parse(response.content)
-            except requests.exceptions.Timeout:
-                logger.warning(f"Timeout bei {source}")
-                return (feed_row, entries, False)
-            except requests.exceptions.RequestException as e:
-                logger.warning(f"Fehler beim Abrufen von {source}: {e}")
-                return (feed_row, entries, False)
-
-            if feed.bozo and isinstance(feed.bozo_exception, Exception):
-                logger.warning(f"Feed-Fehler bei {source}: {feed.bozo_exception}")
-                return (feed_row, entries, False)
-
-            count = 0
-            if feed.entries:
-                for entry in feed.entries:
-                    if count >= num_headlines_per_source:
-                        break
-                    link = getattr(entry, 'link', None)
-                    title = getattr(entry, 'title', None)
-                    if title and title.strip():
-                        entries.append((title.strip(), link))
-                        count += 1
-
-            return (feed_row, entries, True)
-
-        except Exception as e:
-            logger.error(f"Fehler bei {source}: {e}")
-            return (feed_row, entries, False)
-
     def _fetch_headlines(self):
         """Hole Headlines von RSS-Feeds (aus PostgreSQL-Datenbank)."""
         from concurrent.futures import ThreadPoolExecutor
@@ -304,11 +263,13 @@ class SentimentUpdateWorker:
         with ThreadPoolExecutor(max_workers=6) as executor:
             # map() hält die Reihenfolge der Feeds.
             results = executor.map(
-                lambda f: self._fetch_single_feed(f, num_headlines_per_source),
+                lambda f: feedabruf.schlagzeilen_holen(f['name'], f['url'], num_headlines_per_source,
+                                                       'WorldMoodAnalyzer/2.0'),
                 feeds
             )
 
-            for feed_row, entries, success in results:
+            for feed_row, (entries, grund) in zip(feeds, results):
+                success = grund is None
                 feed_id = feed_row['id']
                 source = feed_row['name']
                 for headline_text, link in entries:

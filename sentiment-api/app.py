@@ -4,8 +4,6 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 from datetime import timedelta
 from typing import Optional
-import feedparser
-import requests
 import logging
 from collections import Counter
 import ipaddress
@@ -18,6 +16,7 @@ import anthropic
 from anthropic import Anthropic, APIConnectionError, RateLimitError, APIStatusError
 from shared_config import get_sentiment_category
 import analysefehler
+import feedabruf
 from moodlight_extensions import api_login_required
 
 app = Flask(__name__)
@@ -450,40 +449,11 @@ def health_check():
   return jsonify(health), status_code
 
 def _fetch_single_feed_for_news(source: str, url: str, num_headlines_per_source: int) -> tuple:
-    """Holt Headlines von einem einzelnen Feed, ausgelagert für den ThreadPoolExecutor."""
-    entries = []
-    try:
-        try:
-            response = requests.get(url, timeout=10, headers={'User-Agent': 'WorldMoodAnalyzer/1.0'})
-            response.raise_for_status()
-            feed = feedparser.parse(response.content)
-        except requests.exceptions.Timeout:
-            logging.warning(f"Überspringe Feed von {source} wegen Timeout (10s).")
-            return (source, entries, "Timeout", None)
-        except requests.exceptions.RequestException as e:
-            logging.warning(f"Fehler beim Abrufen von {source}: {e}")
-            return (source, entries, "Abruffehler", None)
-
-        if feed.bozo and isinstance(feed.bozo_exception, Exception):
-            logging.warning(f"Überspringe fehlerhaften Feed (bozo) von {source}: {feed.bozo_exception}")
-            return (source, entries, "Formatfehler", None)
-
-        count = 0
-        if feed.entries:
-            for entry in feed.entries:
-                if count >= num_headlines_per_source:
-                    break
-                link = getattr(entry, 'link', None)
-                title = getattr(entry, 'title', None)
-                if title and title.strip():
-                    entries.append((title.strip(), link))
-                    count += 1
-
-        return (source, entries, None, None)
-
-    except Exception as e:
-        logging.error(f"Fehler beim Abrufen/Parsen des Feeds von {source}: {e}", exc_info=True)
-        return (source, entries, None, f"Fehler bei {source}")
+    """Holt Headlines von einem Feed in der Form (Quelle, Einträge, Überspringgrund, Fehler) für /api/news."""
+    entries, grund = feedabruf.schlagzeilen_holen(source, url, num_headlines_per_source, 'WorldMoodAnalyzer/1.0')
+    if grund == feedabruf.FEHLER:
+        return (source, [], None, f"Fehler bei {source}")
+    return (source, entries, grund, None)
 
 
 # --- Flask-Routen ---
