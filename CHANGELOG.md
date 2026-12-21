@@ -14,12 +14,6 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 ## [Unreleased]
 
 ### Hinzugefügt
-- Der Admin-Bereich zeigt bei jeder gespiegelten Firmware, ob sie signiert ist.
-- Der Statusendpunkt der Stimmungs-API meldet einen Fehler, wenn seit drei
-  Aktualisierungen keine neue Analyse gespeichert wurde; der Server erkennt
-  eine stehengebliebene Analyse damit selbst.
-- Der Statusendpunkt nennt Zeitpunkt und Grund der letzten gescheiterten Analyse,
-  etwa aufgebrauchtes Guthaben, abgelehnten Schlüssel oder fehlende Verbindung.
 - Debug-Dokumentation für zwei abgeschlossene Diagnosen: spontane ESP32-Neustarts
   (`isRestartRecommended()` prüft Fragmentierung ohne geladene Uptime aus NVS) und
   rhythmisches LED-Pulsieren (`isPulsing` wurde beim Sentiment-Abruf gesetzt)
@@ -61,13 +55,47 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
   „öfter hell" — im Hero und im `<title>`. „Hell" war eine Lichtmetapher, gemessen
   wird aber Stimmung. Die Meta-Description behält „hell", dort geht es wörtlich um
   die Farbe der Lampe
-- Die Schlagzeilen bewertet jetzt die aktuelle Generation von Claude Haiku. In den
-  ersten Tagen kann die Lampe etwas negativer anzeigen, bis die Wochenwerte nachgezogen haben
 
 ### Entfernt
 - `releases/v9.2/AuraOS-9.2.tgz` und `releases/v9.12/RELEASE-NOTES.md` aus dem
   Tracking — `releases/` steht in der .gitignore, die Binaries hängen an den
   GitHub-Releases, die Release-Notes sind in diesen CHANGELOG übernommen
+
+### Sicherheit
+- GitHub Vulnerability-Alerts, Dependabot Security Updates und CodeQL Default Setup
+  für das Repository aktiviert
+- Backend-Abhängigkeiten aktualisiert: Flask 3.1.0 → 3.1.3 (fehlender `Vary: Cookie`-
+  Header, Fallback-Key statt aktuellem Signing-Key) und anthropic 0.86.0 → 0.87.0
+  (Race Condition in der Pfadvalidierung des Memory Tools, unsichere Standard-
+  Dateirechte im lokalen Filesystem-Memory-Tool)
+- SSRF-Guard bei der Feed-Validierung greift jetzt auch für Redirects: Der Check lief
+  nur gegen die Start-URL, `allow_redirects=True` erlaubte einem zugelassenen Host per
+  302 die Umleitung auf `127.0.0.1` oder `169.254.169.254`. Redirects werden nun manuell
+  verfolgt und jeder Hop erneut geprüft (max. 5 Weiterleitungen)
+- `set_setting()` loggte jeden Wert im Klartext — darunter `anthropic_api_key` und
+  `admin_password_hash`. Sensible Keys werden jetzt maskiert (nur Länge im Log)
+- Sechs Endpoints gaben `str(e)` an den Client zurück und konnten dabei Interna aus
+  psycopg2-Fehlern preisgeben (Hostnamen, Ports, Tabellennamen). Sie antworten jetzt
+  mit „Interner Serverfehler"; der volle Trace bleibt im Log
+- Subresource Integrity für die CDN-Skripte in `docs/index.html` und
+  `firmware/data/mood.html` — ein kompromittiertes CDN kann keinen fremden Code mehr
+  ausliefern. Der ungenutzte `chartjs-adapter-moment` wurde entfernt
+
+### Sonstiges
+- README, Vorlagen und Hinweise gibt es nur noch auf Deutsch.
+## [9.26] – 2026-12-21
+
+### Hinzugefügt
+- Der Admin-Bereich zeigt bei jeder gespiegelten Firmware, ob sie signiert ist.
+- Der Statusendpunkt der Stimmungs-API meldet einen Fehler, wenn seit drei
+  Aktualisierungen keine neue Analyse gespeichert wurde; der Server erkennt
+  eine stehengebliebene Analyse damit selbst.
+- Der Statusendpunkt nennt Zeitpunkt und Grund der letzten gescheiterten Analyse,
+  etwa aufgebrauchtes Guthaben, abgelehnten Schlüssel oder fehlende Verbindung.
+
+### Geändert
+- Die Schlagzeilen bewertet jetzt die aktuelle Generation von Claude Haiku. In den
+  ersten Tagen kann die Lampe etwas negativer anzeigen, bis die Wochenwerte nachgezogen haben
 
 ### Behoben
 - Ungültige Zeiträume oder Mengen bei der Abfrage des Stimmungsverlaufs führen zu einer verständlichen Fehlermeldung statt zu einem Serverfehler; zu große Zeiträume werden auf zehn Jahre begrenzt.
@@ -92,30 +120,10 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 - Präparierte Links aus fremden Nachrichtenquellen können im Dashboard keinen Code mehr ausführen; Links, die nicht auf eine Webseite zeigen, erscheinen nur noch als Text.
 - Das Dashboard führt nur noch Skripte aus, die der Dienst selbst ausliefert, und lässt sich nicht mehr in fremde Seiten einbetten.
 - Die Liste der verbundenen Lampen mit Namen, Firmware-Stand und Adresse ist nur noch mit Anmeldung im Dashboard abrufbar; die Lampe selbst ist nicht betroffen.
-- GitHub Vulnerability-Alerts, Dependabot Security Updates und CodeQL Default Setup
-  für das Repository aktiviert
-- Backend-Abhängigkeiten aktualisiert: Flask 3.1.0 → 3.1.3 (fehlender `Vary: Cookie`-
-  Header, Fallback-Key statt aktuellem Signing-Key) und anthropic 0.86.0 → 0.87.0
-  (Race Condition in der Pfadvalidierung des Memory Tools, unsichere Standard-
-  Dateirechte im lokalen Filesystem-Memory-Tool)
-- SSRF-Guard bei der Feed-Validierung greift jetzt auch für Redirects: Der Check lief
-  nur gegen die Start-URL, `allow_redirects=True` erlaubte einem zugelassenen Host per
-  302 die Umleitung auf `127.0.0.1` oder `169.254.169.254`. Redirects werden nun manuell
-  verfolgt und jeder Hop erneut geprüft (max. 5 Weiterleitungen)
-- `set_setting()` loggte jeden Wert im Klartext — darunter `anthropic_api_key` und
-  `admin_password_hash`. Sensible Keys werden jetzt maskiert (nur Länge im Log)
-- Sechs Endpoints gaben `str(e)` an den Client zurück und konnten dabei Interna aus
-  psycopg2-Fehlern preisgeben (Hostnamen, Ports, Tabellennamen). Sie antworten jetzt
-  mit „Interner Serverfehler"; der volle Trace bleibt im Log
-- Subresource Integrity für die CDN-Skripte in `docs/index.html` und
-  `firmware/data/mood.html` — ein kompromittiertes CDN kann keinen fremden Code mehr
-  ausliefern. Der ungenutzte `chartjs-adapter-moment` wurde entfernt
 
 ### Sonstiges
-- README, Vorlagen und Hinweise gibt es nur noch auf Deutsch.
 - Der Stimmungsdienst ist intern aufgeräumt; Verhalten und Antworten bleiben gleich.
 - Der Sentiment-Dienst läuft auf der aktuellen Python-Fassung; die Tests prüfen dieselbe.
-
 ## [9.25] – 2026-10-29
 
 ### Behoben
