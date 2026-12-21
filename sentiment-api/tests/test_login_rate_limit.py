@@ -35,6 +35,12 @@ def _install_flask_stub():
         def run(self, *a, **kw):
             pass
 
+        def after_request(self, f):
+            return f
+
+        def context_processor(self, f):
+            return f
+
     flask_stub.Flask = _FakeFlaskApp
     flask_stub.jsonify = MagicMock(side_effect=lambda *a, **kw: (a, kw))
     flask_stub.request = MagicMock()

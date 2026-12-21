@@ -71,6 +71,7 @@ die Versionierung folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/)
 - Die Sperre nach falschen Passwörtern im Dashboard gilt jetzt je Absender. Bisher sperrten fünf Fehlversuche von irgendwem die Anmeldung für alle.
 - Die Schlagzeilen-Analyse auf Abruf startet nur noch mit Anmeldung im Dashboard. Bisher konnte jeder sie ohne Anmeldung auslösen und damit Kosten bei der KI-Analyse verursachen; die Lampe ist nicht betroffen.
 - Präparierte Links aus fremden Nachrichtenquellen können im Dashboard keinen Code mehr ausführen; Links, die nicht auf eine Webseite zeigen, erscheinen nur noch als Text.
+- Das Dashboard führt nur noch Skripte aus, die der Dienst selbst ausliefert, und lässt sich nicht mehr in fremde Seiten einbetten.
 - GitHub Vulnerability-Alerts, Dependabot Security Updates und CodeQL Default Setup
   für das Repository aktiviert
 - Backend-Abhängigkeiten aktualisiert: Flask 3.1.0 → 3.1.3 (fehlender `Vary: Cookie`-

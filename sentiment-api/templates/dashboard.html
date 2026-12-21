@@ -1098,7 +1098,7 @@
         <div class="trigger-result" id="triggerResult"></div>
         <div class="trigger-error" id="triggerError"></div>
       </div>
-      <button class="btn-trigger" id="analyzeBtn" onclick="triggerAnalysis()">
+      <button class="btn-trigger" id="analyzeBtn">
         Jetzt analysieren
       </button>
     </div>
@@ -1176,7 +1176,7 @@
         <span class="hint">Anzahl Schlagzeilen pro RSS-Feed pro Analyse-Durchlauf. Minimum: 1.</span>
       </div>
 
-      <button class="btn-save" id="saveAnalysisBtn" onclick="saveAnalysis()">Speichern</button>
+      <button class="btn-save" id="saveAnalysisBtn">Speichern</button>
       <div class="settings-msg" id="analysisMsg"></div>
     </div>
 
@@ -1189,12 +1189,12 @@
         <div class="api-key-row">
           <input type="password" id="settingApiKey" class="settings-input api-key-field"
                  placeholder="Aktueller Key (maskiert)" readonly>
-          <button class="btn-edit-key" id="editKeyBtn" onclick="toggleApiKeyEdit()">Bearbeiten</button>
+          <button class="btn-edit-key" id="editKeyBtn">Bearbeiten</button>
         </div>
         <span class="hint">Leer lassen um den Key unverändert zu behalten. Wird nur beim aktiven Bearbeiten als Klartext angezeigt.</span>
       </div>
 
-      <button class="btn-save" id="saveAuthBtn" onclick="saveAuth()">Speichern</button>
+      <button class="btn-save" id="saveAuthBtn">Speichern</button>
       <div class="settings-msg" id="authMsg"></div>
     </div>
 
@@ -1220,7 +1220,7 @@
                autocomplete="new-password" placeholder="Neues Passwort wiederholen">
       </div>
 
-      <button class="btn-save" id="savePasswordBtn" onclick="savePassword()">Passwort ändern</button>
+      <button class="btn-save" id="savePasswordBtn">Passwort ändern</button>
       <div class="settings-msg" id="passwordMsg"></div>
     </div>
 
@@ -1248,8 +1248,8 @@
       <div class="trends-header">
         <h2>Feed-Ranking <span class="count-badge" id="trendsCount"></span></h2>
         <div class="window-toggle">
-          <button class="window-btn active" data-days="7" onclick="switchWindow(7)">7 Tage</button>
-          <button class="window-btn" data-days="30" onclick="switchWindow(30)">30 Tage</button>
+          <button class="window-btn active" data-days="7">7 Tage</button>
+          <button class="window-btn" data-days="30">30 Tage</button>
         </div>
       </div>
       <div id="feedRankBody">
@@ -1260,8 +1260,8 @@
 
 </main>
 
-<script src="{{ url_for('static', filename='js/html-sicher.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/html-sicher.js') }}"></script>
+<script nonce="{{ csp_nonce }}">
 // ===== TAB-NAVIGATION =====
 var overviewLoaded  = false;
 var headlinesLoaded = false;
@@ -1958,7 +1958,7 @@ async function loadFirmwareVersions() {
       const notes = sichereUrl(v.release_url)
         ? ' · ' + htmlLink(v.release_url, 'Notes')
         : '';
-      // Version als data-Attribut statt im onclick-Text: dort würde &#39; wieder zum JS-Anführungszeichen.
+      // Version als data-Attribut statt im Skripttext: dort würde &#39; wieder zum JS-Anführungszeichen.
       const button = isReleased
         ? '<button class="btn-edit-key" data-firmware-release="">Zurückziehen</button>'
         : '<button class="btn-save" data-firmware-release="' + escapeHtml(v.version) + '">Freigeben</button>';
@@ -2017,6 +2017,14 @@ async function setFirmwareRelease(version) {
 }
 
 // ===== INITIALISIERUNG =====
+document.getElementById('analyzeBtn').addEventListener('click', function() { triggerAnalysis(); });
+document.getElementById('saveAnalysisBtn').addEventListener('click', function() { saveAnalysis(); });
+document.getElementById('editKeyBtn').addEventListener('click', function() { toggleApiKeyEdit(); });
+document.getElementById('saveAuthBtn').addEventListener('click', function() { saveAuth(); });
+document.getElementById('savePasswordBtn').addEventListener('click', function() { savePassword(); });
+document.querySelectorAll('.window-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() { switchWindow(parseInt(btn.dataset.days, 10)); });
+});
 loadOverview();
 loadFirmwareVersions();
 </script>

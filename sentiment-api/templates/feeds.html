@@ -324,8 +324,8 @@
     </section>
   </main>
 
-  <script src="{{ url_for('static', filename='js/html-sicher.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/html-sicher.js') }}"></script>
+  <script nonce="{{ csp_nonce }}">
     const API = '/api/moodlight/feeds';
 
     function formatDate(iso) {

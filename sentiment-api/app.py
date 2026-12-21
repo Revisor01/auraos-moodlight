@@ -18,6 +18,7 @@ import anthropic
 from anthropic import Anthropic, APIConnectionError, RateLimitError, APIStatusError
 from shared_config import get_sentiment_category
 from moodlight_extensions import api_login_required
+from sicherheitsheader import registriere_sicherheitsheader
 
 app = Flask(__name__)
 
@@ -31,6 +32,7 @@ app.permanent_session_lifetime = timedelta(hours=24)
 app.config['SESSION_COOKIE_SECURE'] = True
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+registriere_sicherheitsheader(app)
 
 logging.basicConfig(
     level=logging.INFO,
